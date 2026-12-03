@@ -1,9 +1,9 @@
 
 import { useEffect, useState, useRef } from "react";
 import { Link } from "react-router-dom";
-import Navbar from "../../components/Navbar";
-import { getProducts } from "../../services/productService";
-import { getCategories } from "../../services/categoryService";
+import Navbar from "../components/Navbar";
+import { getProducts } from "../../../services/productService";
+import { getCategories } from "../../../services/categoryService";
 
 function Home() {
     const [products, setProducts] = useState([]);

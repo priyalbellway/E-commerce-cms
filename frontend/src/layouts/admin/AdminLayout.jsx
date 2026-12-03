@@ -1,7 +1,10 @@
 
 import { Outlet, useNavigate, Navigate } from "react-router-dom";
-import Sidebar from "../components/Sidebar";
-import { useAuth } from "../context/AuthContext";
+
+import Sidebar from "../../pages/admin/components/Sidebar";
+import { useAuth } from "../../context/AuthContext";
+
+
 
 function AdminLayout() {
 
@@ -15,7 +18,7 @@ function AdminLayout() {
 
     const handleLogout = () => {
         logout();
-        navigate("/login", { replace: true });
+        navigate("/admin/login", { replace: true });
     };
 
     return (

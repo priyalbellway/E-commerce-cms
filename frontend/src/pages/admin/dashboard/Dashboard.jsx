@@ -9,8 +9,8 @@ import {
     Activity,
 } from "lucide-react";
 
-import { getProducts } from "../../services/productService";
-import { getCategories } from "../../services/categoryService";
+import { getProducts } from "../../../services/productService";
+import { getCategories } from "../../../services/categoryService";
 
 function Dashboard() {
     const navigate = useNavigate();

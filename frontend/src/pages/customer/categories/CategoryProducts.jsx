@@ -1,15 +1,27 @@
 
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { ArrowUpRight, Layers3 } from "lucide-react";
+import { Link, useParams } from "react-router-dom";
+import { ArrowLeft, ShoppingBag, Package } from "lucide-react";
 
-import Navbar from "../../components/Navbar";
-import { getCategories } from "../../services/categoryService";
 
-function Categories() {
-    const [categories, setCategories] = useState([]);
+
+import Navbar from "../components/Navbar";
+
+import {
+    getCategoryById,
+} from "../../../services/categoryService";
+
+import {
+    getProducts,
+} from "../../../services/productService";
+
+function CategoryProducts() {
+    const { id } = useParams();
+
+    const [category, setCategory] = useState(null);
+    const [products, setProducts] = useState([]);
     const [loading, setLoading] = useState(true);
-    // Always open Categories page from the top
+    // Always open Category Products page from the top
     useEffect(() => {
     window.scrollTo({
         top: 0,
@@ -26,10 +38,8 @@ function Categories() {
 
     const BASE_URL = API_URL.replace(/\/api\/?$/, "");
 
-    // Get category image URL
-    const getImageUrl = (category) => {
-        const image = category?.image_url || category?.image;
-
+    // Get product image URL
+    const getImageUrl = (image) => {
         if (!image) return null;
 
         if (/^https?:\/\//i.test(image)) {
@@ -45,82 +55,75 @@ function Categories() {
         return `${BASE_URL}/storage/${cleanPath}`;
     };
 
-    // Fetch categories
+    // Fetch category and category-wise products
     useEffect(() => {
-        const fetchCategories = async () => {
+        const fetchCategoryProducts = async () => {
             try {
                 setLoading(true);
                 setError("");
 
-                const response = await getCategories();
-                const categoryData = response?.data || response;
+                const [categoryResponse, productsResponse] =
+                    await Promise.all([
+                        getCategoryById(id),
+                        getProducts()
+                    ]);
 
-                setCategories(
-                    Array.isArray(categoryData) ? categoryData : []
-                );
+                const categoryData =
+                    categoryResponse?.data || categoryResponse;
+
+                const allProducts =
+                    productsResponse?.data || productsResponse;
+
+                setCategory(categoryData);
+
+                const filteredProducts = Array.isArray(allProducts)
+                    ? allProducts.filter(
+                        (product) =>
+                            String(product.category_id) === String(id)
+                    )
+                    : [];
+
+                setProducts(filteredProducts);
 
             } catch (err) {
-                console.error("Categories Error:", err);
-                setError("Unable to load categories. Please try again.");
+                console.error("Category Products Error:", err);
+                setError("Unable to load products. Please try again.");
             } finally {
                 setLoading(false);
             }
         };
 
-        fetchCategories();
-    }, []);
-
-    // Dynamic grid based on category count
-    const getGridClass = () => {
-        const count = categories.length;
-
-        if (count <= 2) {
-            return "grid-cols-2 max-w-[1000px] mx-auto";
-        }
-
-        if (count <= 4) {
-            return "grid-cols-2 md:grid-cols-3 lg:grid-cols-4";
-        }
-
-        if (count <= 8) {
-            return "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4";
-        }
-
-        if (count <= 15) {
-            return "grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5";
-        }
-
-        return "grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6";
-    };
-
-    // Dynamic image size
-    const getImageRatio = () => {
-        const count = categories.length;
-
-        if (count <= 2) return "aspect-[4/4.5]";
-        if (count <= 4) return "aspect-[4/5]";
-        if (count <= 8) return "aspect-[4/4.5]";
-
-        return "aspect-[4/4.2]";
-    };
+        fetchCategoryProducts();
+    }, [id]);
 
     return (
         <div className="min-h-screen bg-[#101113] font-sans text-[#f4f1e9]">
 
             <Navbar />
 
-            <main className="relative z-0 mx-auto w-full max-w-[1450px] px-5 pb-16 pt-20 sm:px-8 sm:pt-24 lg:px-12 lg:pt-28">
+            <main className="mx-auto min-h-[75vh] w-full max-w-[1450px] px-5 pb-20 pt-24 sm:px-8 lg:px-12 lg:pt-28">
+
+                {/* BACK TO CATEGORIES */}
+                <Link
+                    to="/categories"
+                    className="mb-8 inline-flex items-center gap-2 text-xs tracking-[1px] text-[#aaa9a2] transition hover:text-[#c9a96e]"
+                >
+                    <ArrowLeft size={15} />
+                    BACK TO COLLECTIONS
+                </Link>
 
                 {/* LOADING */}
                 {loading ? (
 
-                    <div className="grid grid-cols-2 gap-5 md:grid-cols-3 lg:grid-cols-4">
+                    <div className="grid grid-cols-2 gap-x-4 gap-y-9 sm:grid-cols-3 sm:gap-x-5 lg:grid-cols-4 lg:gap-x-6 xl:grid-cols-5">
+
                         {[1, 2, 3, 4].map((item) => (
                             <div
                                 key={item}
-                                className="aspect-[4/5] animate-pulse bg-[#191a19]"
+                                className="aspect-[3/4] animate-pulse bg-[#191a19]"
                             />
                         ))}
+
                     </div>
 
                 ) : error ? (
@@ -131,91 +134,99 @@ function Categories() {
                         </p>
                     </div>
 
-                ) : categories.length === 0 ? (
+                ) : products.length === 0 ? (
 
                     <div className="py-24 text-center">
-                        <Layers3
-                            size={35}
+
+                        <Package
+                            size={38}
                             className="mx-auto text-[#c9a96e]"
                         />
 
-                        <h2 className="mt-4 font-serif text-2xl">
-                            No Categories Found
+                        <h2 className="mt-5 font-serif text-2xl">
+                            No Products Found
                         </h2>
 
-                        <p className="mt-2 text-xs text-[#898982]">
-                            New collections will appear here soon.
+                        <p className="mt-3 text-xs text-[#898982]">
+                            Products from this collection will appear here soon.
                         </p>
+
                     </div>
 
                 ) : (
 
-                    /* CATEGORY GRID */
-                    <div
-                        className={`grid ${getGridClass()} gap-x-4 gap-y-8 sm:gap-x-5 sm:gap-y-10 lg:gap-x-6`}
-                    >
+                    /* DIRECT PRODUCT GRID */
+                    <div className="grid grid-cols-2 gap-x-4 gap-y-10 sm:grid-cols-3 sm:gap-x-6 lg:grid-cols-4">
 
-                        {categories.map((category, index) => {
-                            const imageUrl = getImageUrl(category);
+                        {products.map((product) => {
+
+                            const imageUrl = getImageUrl(
+                                product.image_url || product.image
+                            );
 
                             return (
                                 <Link
-                                    key={category.id}
-                                    to={`/categories/${category.id}`}
+                                    key={product.id}
+                                    to={`/products/${product.id}`}
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     className="group block min-w-0"
                                 >
 
-                                    {/* CATEGORY IMAGE */}
-                                    <div
-                                        className={`relative ${getImageRatio()} overflow-hidden border border-[#292a27] bg-[#191a19]`}
-                                    >
+                                    {/* PRODUCT IMAGE */}
+                                    <div className="relative aspect-[3/4] overflow-hidden border border-[#292a27] bg-[#191a19]">
 
                                         {imageUrl ? (
+
                                             <img
                                                 src={imageUrl}
-                                                alt={category.name}
+                                                alt={product.name}
                                                 loading="lazy"
                                                 className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
                                             />
+
                                         ) : (
+
                                             <div className="flex h-full items-center justify-center">
-                                                <Layers3
+                                                <ShoppingBag
                                                     size={35}
                                                     className="text-[#c9a96e]"
                                                 />
                                             </div>
+
                                         )}
 
-                                        {/* IMAGE OVERLAY */}
-                                        <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/5 to-transparent" />
+                                        {/* HOVER OVERLAY */}
+                                        <div className="absolute inset-0 bg-black/0 transition duration-500 group-hover:bg-black/10" />
 
-                                        {/* COLLECTION NUMBER */}
-                                        <span className="absolute left-3 top-3 bg-[#101113]/80 px-2.5 py-1.5 text-[8px] tracking-[2px] text-[#c9a96e]">
-                                            COLLECTION {String(index + 1).padStart(2, "0")}
-                                        </span>
-
-                                        {/* CATEGORY NAME */}
-                                        <div className="absolute bottom-4 left-3 right-3 flex items-end justify-between gap-2 sm:left-4 sm:right-4">
-
-                                            <span className="min-w-0 truncate font-serif text-lg text-white sm:text-xl">
-                                                {category.name}
-                                            </span>
-
-                                            <span className="flex h-8 w-8 shrink-0 items-center justify-center border border-white/40 text-white transition group-hover:border-[#c9a96e] group-hover:bg-[#c9a96e] group-hover:text-[#101113]">
-                                                <ArrowUpRight size={15} />
-                                            </span>
-
+                                        {/* VIEW PRODUCT */}
+                                        <div className="absolute bottom-3 left-3 right-3 translate-y-3 bg-[#101113]/90 py-3 text-center text-[9px] tracking-[2px] text-[#c9a96e] opacity-0 transition duration-500 group-hover:translate-y-0 group-hover:opacity-100">
+                                            VIEW PRODUCT
                                         </div>
 
                                     </div>
 
-                                    {/* CATEGORY INFORMATION */}
-                                    <div className="flex items-center gap-2 pt-3">
-                                        <p className="truncate text-[10px] tracking-[1px] text-[#aaa9a2]">
-                                            {category.description || "Explore Collection"}
-                                        </p>
+                                    {/* PRODUCT INFORMATION */}
+                                    <div className="pt-3">
+
+                                        <h3 className="truncate font-serif text-base text-[#f4f1e9] sm:text-lg">
+                                            {product.name}
+                                        </h3>
+
+                                        <div className="mt-2 flex items-center justify-between gap-2">
+
+                                            <p className="text-sm text-[#c9a96e]">
+                                                ₹{Number(product.price).toLocaleString("en-IN")}
+                                            </p>
+
+                                            <span className="text-[9px] tracking-[1px] text-[#898982]">
+                                                {Number(product.stock) > 0
+                                                    ? "IN STOCK"
+                                                    : "OUT OF STOCK"}
+                                            </span>
+
+                                        </div>
+
                                     </div>
 
                                 </Link>
@@ -228,7 +239,7 @@ function Categories() {
 
             </main>
 
-            {/* FOOTER */}
+           {/* FOOTER */}
             <footer className="border-t border-[#292a27] bg-[#0c0d0d] px-6 pt-16 sm:px-10 lg:px-[10%]">
 
                 <div className="grid gap-12 pb-14 sm:grid-cols-2 lg:grid-cols-4">
@@ -365,4 +376,4 @@ function Categories() {
     );
 }
 
-export default Categories;
+export default CategoryProducts;

@@ -9,8 +9,8 @@ import {
     CheckCircle,
 } from "lucide-react";
 
-import Navbar from "../../components/Navbar";
-import { getProductById } from "../../services/productService";
+import Navbar from "../components/Navbar";
+import { getProductById } from "../../../services/productService";
 
 function ProductDetails() {
     const { id } = useParams();

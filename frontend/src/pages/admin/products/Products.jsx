@@ -17,9 +17,10 @@ import {
 import {
     getProducts,
     deleteProduct
-} from "../../services/productService";
+} from "../../../services/productService";
 
-import { useAuth } from "../../context/AuthContext";
+import { useAuth } from "../../../context/AuthContext";
+
 
 function Products() {
     const navigate = useNavigate();

@@ -1,22 +1,28 @@
 
 import { useEffect, useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, useParams, Link } from "react-router-dom";
 import {
     ArrowLeft,
     Upload,
-    PackagePlus,
+    Package,
     ImagePlus,
     X,
 } from "lucide-react";
 
-import { createProduct } from "../../services/productService";
-import { getCategories } from "../../services/categoryService";
+import {
+    getProductById,
+    updateProduct,
+} from "../../../services/productService";
 
-function AddProduct() {
+import { getCategories } from "../../../services/categoryService";
+
+function EditProduct() {
+    const { id } = useParams();
     const navigate = useNavigate();
 
     const [categories, setCategories] = useState([]);
-    const [loading, setLoading] = useState(false);
+    const [loading, setLoading] = useState(true);
+    const [saving, setSaving] = useState(false);
     const [error, setError] = useState("");
 
     const [formData, setFormData] = useState({
@@ -29,35 +35,59 @@ function AddProduct() {
         image: null,
     });
 
-    const [preview, setPreview] = useState(null);
+    const [preview, setPreview] = useState("");
 
-    // Fetch categories
+    // Fetch product and categories
     useEffect(() => {
-        const fetchCategories = async () => {
+        const fetchData = async () => {
             try {
-                const response = await getCategories();
+                setLoading(true);
+
+                const [productResponse, categoryResponse] =
+                    await Promise.all([
+                        getProductById(id),
+                        getCategories(),
+                    ]);
+
+                const product =
+                    productResponse?.data?.data ??
+                    productResponse?.data;
 
                 const categoryData =
-                    response?.data?.data ??
-                    response?.data ??
+                    categoryResponse?.data?.data ??
+                    categoryResponse?.data ??
                     [];
 
                 setCategories(
                     Array.isArray(categoryData) ? categoryData : []
                 );
+
+                setFormData({
+                    name: product.name || "",
+                    description: product.description || "",
+                    price: product.price ?? "",
+                    stock: product.stock ?? "",
+                    category_id: product.category_id || "",
+                    status: String(Number(product.status)),
+                    image: null,
+                });
+
+                setPreview(product.image_url || "");
             } catch (err) {
-                console.error("Category fetch error:", err);
-                setError("Unable to load categories.");
+                console.error("Fetch product error:", err);
+                setError("Unable to load product details.");
+            } finally {
+                setLoading(false);
             }
         };
 
-        fetchCategories();
-    }, []);
+        fetchData();
+    }, [id]);
 
-    // Clean up image preview URL
+    // Clean up temporary image preview
     useEffect(() => {
         return () => {
-            if (preview) {
+            if (preview && preview.startsWith("blob:")) {
                 URL.revokeObjectURL(preview);
             }
         };
@@ -73,7 +103,7 @@ function AddProduct() {
         }));
     };
 
-    // Handle image upload
+    // Handle image selection
     const handleImageChange = (e) => {
         const file = e.target.files[0];
 
@@ -87,21 +117,21 @@ function AddProduct() {
         setPreview(URL.createObjectURL(file));
     };
 
-    // Remove image
+    // Remove selected image
     const removeImage = () => {
         setFormData((prev) => ({
             ...prev,
             image: null,
         }));
 
-        setPreview(null);
+        setPreview("");
     };
 
-    // Submit product
+    // Update product
     const handleSubmit = async (e) => {
         e.preventDefault();
 
-        setLoading(true);
+        setSaving(true);
         setError("");
 
         try {
@@ -118,23 +148,36 @@ function AddProduct() {
                 data.append("image", formData.image);
             }
 
-            await createProduct(data);
+            // Laravel method spoofing for multipart update
+            data.append("_method", "PUT");
 
-            alert("Product added successfully!");
+            await updateProduct(id, data);
+
+            alert("Product updated successfully!");
+
             navigate("/admin/products");
         } catch (err) {
-            console.error("Product creation error:", err);
+            console.error("Update product error:", err);
 
             setError(
                 err.response?.data?.message ||
-                "Failed to add product. Please try again."
+                "Failed to update product."
             );
         } finally {
-            setLoading(false);
+            setSaving(false);
         }
     };
 
-    // Common input styling
+    // Loading screen
+    if (loading) {
+        return (
+            <div className="flex min-h-screen items-center justify-center bg-[#101113] text-sm text-[#c9a96e]">
+                Loading product details...
+            </div>
+        );
+    }
+
+    // Common styling
     const inputClass =
         "w-full rounded-md border border-[#353630] bg-[#101113] px-3 py-2.5 text-sm text-[#f4f1e9] outline-none transition placeholder:text-gray-600 focus:border-[#c9a96e]";
 
@@ -159,16 +202,16 @@ function AddProduct() {
                     </Link>
 
                     <h1 className="text-2xl font-semibold">
-                        Add New Product
+                        Edit Product
                     </h1>
 
                     <p className="mt-1 text-xs text-gray-500">
-                        Add product details to your NOVA store.
+                        Update your NOVA product information.
                     </p>
                 </div>
 
                 <div className="flex h-10 w-10 items-center justify-center border border-[#c9a96e]/20 bg-[#c9a96e]/10">
-                    <PackagePlus size={20} className="text-[#c9a96e]" />
+                    <Package size={20} className="text-[#c9a96e]" />
                 </div>
             </div>
 
@@ -318,7 +361,7 @@ function AddProduct() {
                     </div>
                 </section>
 
-                {/* 3. Product Image - Single Full Width Section */}
+                {/* 3. Product Image - Full Width Section */}
                 <section className="mb-7">
                     <h2 className={sectionTitleClass}>
                         Product Image
@@ -326,7 +369,7 @@ function AddProduct() {
 
                     <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_220px]">
 
-                        {/* Image Upload */}
+                        {/* Image Preview and Upload */}
                         <div>
                             <label className="group relative flex min-h-[220px] cursor-pointer flex-col items-center justify-center overflow-hidden rounded-md border border-dashed border-[#555044] bg-[#101113] p-5 transition hover:border-[#c9a96e]">
 
@@ -350,7 +393,7 @@ function AddProduct() {
                                         </p>
 
                                         <p className="mt-1 text-xs text-gray-500">
-                                            Drag or click to browse your image
+                                            Click to browse your image
                                         </p>
 
                                         <span className="mt-4 rounded-md border border-[#555044] px-4 py-2 text-xs text-[#c9a96e] transition group-hover:border-[#c9a96e]">
@@ -364,7 +407,6 @@ function AddProduct() {
                                     type="file"
                                     accept="image/png,image/jpeg,image/jpg"
                                     onChange={handleImageChange}
-                                    required={!formData.image}
                                     className="hidden"
                                 />
                             </label>
@@ -374,7 +416,7 @@ function AddProduct() {
                             </p>
                         </div>
 
-                        {/* Image Details */}
+                        {/* Image Guidelines */}
                         <div className="flex flex-col justify-center rounded-md border border-[#353630] bg-[#101113] p-4">
 
                             <ImagePlus
@@ -393,8 +435,10 @@ function AddProduct() {
 
                             {preview && (
                                 <div className="mt-4 border-t border-[#353630] pt-3">
-                                    <p className="mb-2 truncate text-[10px] text-gray-400">
-                                        {formData.image?.name}
+                                    <p className="mb-2 text-[10px] text-gray-400">
+                                        {formData.image
+                                            ? formData.image.name
+                                            : "Current product image"}
                                     </p>
 
                                     <button
@@ -411,7 +455,7 @@ function AddProduct() {
                     </div>
                 </section>
 
-                {/* Bottom Buttons */}
+                {/* Bottom Actions */}
                 <div className="flex flex-wrap justify-end gap-3 border-t border-[#353630] pt-5">
 
                     <button
@@ -424,10 +468,10 @@ function AddProduct() {
 
                     <button
                         type="submit"
-                        disabled={loading}
+                        disabled={saving}
                         className="rounded-md bg-[#c9a96e] px-6 py-2.5 text-xs font-semibold text-[#101113] transition hover:bg-[#dfc18a] disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                        {loading ? "Saving Product..." : "Save Product"}
+                        {saving ? "Updating..." : "Update Product"}
                     </button>
                 </div>
             </form>
@@ -435,4 +479,4 @@ function AddProduct() {
     );
 }
 
-export default AddProduct;
+export default EditProduct;

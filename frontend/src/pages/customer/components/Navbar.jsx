@@ -3,9 +3,9 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Search } from "lucide-react";
 
-import { useAuth } from "../context/AuthContext";
-import api from "../services/api";
-import { getProducts } from "../services/productService";
+import { useAuth } from "../../../context/AuthContext";
+import api from "../../../services/api";
+import { getProducts } from "../../../services/productService";
 
 function Navbar() {
     const { user, logout, isAuthenticated, authType } = useAuth();

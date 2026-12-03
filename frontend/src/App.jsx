@@ -1,28 +1,36 @@
 
 import { Routes, Route, Navigate } from "react-router-dom";
 
+// Admin Components and Layout
+import AdminRoute from "./pages/admin/components/AdminRoute";
+import AdminLayout from "./layouts/admin/AdminLayout";
 
-import AdminRoute from "./components/AdminRoute";
-import AdminLayout from "./layouts/AdminLayout";
+// Customer Pages
+import Home from "./pages/customer/home/Home";
+import CustomerProducts from "./pages/customer/products/Products";
+import ProductDetails from "./pages/customer/products/ProductDetails";
+import CustomerCategories from "./pages/customer/categories/Categories";
+import CategoryProducts from "./pages/customer/categories/CategoryProducts";
 
-import Home from "./pages/customer/Home";
-import Login from "./pages/auth/Login";
-import Register from "./pages/auth/Register";
-import AdminLogin from "./pages/auth/AdminLogin";
+// Customer Authentication
+import Login from "./pages/auth/customer/Login";
+import Register from "./pages/auth/customer/Register";
 
-import Dashboard from "./pages/admin/Dashboard";
-import Products from "./pages/admin/Products";
-import AddProduct from "./pages/admin/AddProduct";
-import EditProduct from "./pages/admin/EditProduct";
+// Admin Authentication
+import AdminLogin from "./pages/auth/admin/AdminLogin";
 
-import Categories from "./pages/admin/Categories";
-import AddCategory from "./pages/admin/AddCategory";
-import EditCategory from "./pages/admin/EditCategory";
+// Admin Dashboard
+import Dashboard from "./pages/admin/dashboard/Dashboard";
 
-import CustomerProducts from "./pages/customer/Products";
-import ProductDetails from "./pages/customer/ProductDetails";
-import CustomerCategories from "./pages/customer/Categories";
-import CategoryProducts from "./pages/customer/CategoryProducts";
+// Admin Product Management
+import Products from "./pages/admin/products/Products";
+import AddProduct from "./pages/admin/products/AddProduct";
+import EditProduct from "./pages/admin/products/EditProduct";
+
+// Admin Category Management
+import Categories from "./pages/admin/categories/Categories";
+import AddCategory from "./pages/admin/categories/AddCategory";
+import EditCategory from "./pages/admin/categories/EditCategory";
 
 function App() {
     return (

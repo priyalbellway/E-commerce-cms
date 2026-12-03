@@ -8,10 +8,7 @@ import {
     ImagePlus,
 } from "lucide-react";
 
-import {
-    getCategories,
-    updateCategory,
-} from "../../services/categoryService";
+import { getCategories, updateCategory} from "../../../services/categoryService";
 
 function EditCategory() {
     const { id } = useParams();

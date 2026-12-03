@@ -3,8 +3,9 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ShoppingBag, SlidersHorizontal } from "lucide-react";
 
-import Navbar from "../../components/Navbar";
-import { getProducts } from "../../services/productService";
+import Navbar from "../components/Navbar";
+import { getProducts } from "../../../services/productService";
+
     
 function Products() {
     const [products, setProducts] = useState([]);

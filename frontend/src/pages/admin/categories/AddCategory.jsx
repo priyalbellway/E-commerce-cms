@@ -8,7 +8,7 @@ import {
     ImagePlus,
 } from "lucide-react";
 
-import { createCategory } from "../../services/categoryService";
+import { createCategory } from "../../../services/categoryService";
 
 function AddCategory() {
     const navigate = useNavigate();

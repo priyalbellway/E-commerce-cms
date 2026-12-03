@@ -13,10 +13,7 @@ import {
     ImageOff,
 } from "lucide-react";
 
-import {
-    getCategories,
-    deleteCategory,
-} from "../../services/categoryService";
+import { getCategories , deleteCategory } from "../../../services/categoryService";
 
 function Categories() {
     const navigate = useNavigate();
