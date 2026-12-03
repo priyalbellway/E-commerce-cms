@@ -3,39 +3,81 @@ import { createContext, useContext, useState } from "react";
 
 const AuthContext = createContext(null);
 
+// Get the correct storage key according to login type
+const getStorageKey = (type, key) => `${type}_${key}`;
+
 export const AuthProvider = ({ children }) => {
 
+    // Each browser tab maintains its own login type
+    const [authType, setAuthType] = useState(
+        () => sessionStorage.getItem("authType") || "customer"
+    );
+
     const [user, setUser] = useState(() => {
+        const type = sessionStorage.getItem("authType") || "customer";
+
         try {
-            return JSON.parse(localStorage.getItem("user")) || null;
+            return JSON.parse(
+                localStorage.getItem(getStorageKey(type, "user"))
+            ) || null;
         } catch {
             return null;
         }
     });
 
-    const [token, setToken] = useState(
-        () => localStorage.getItem("token") || null
-    );
+    const [token, setToken] = useState(() => {
+        const type = sessionStorage.getItem("authType") || "customer";
+
+        return localStorage.getItem(
+            getStorageKey(type, "token")
+        ) || null;
+    });
 
     // Login
-    const login = (userData, accessToken) => {
+    // accountType can be "admin" or "customer"
+    const login = (userData, accessToken, accountType = "customer") => {
 
+        const type = accountType.toLowerCase();
+
+        setAuthType(type);
         setUser(userData);
         setToken(accessToken);
 
-        localStorage.setItem("user", JSON.stringify(userData));
-        localStorage.setItem("token", accessToken);
+        // Save login type for this browser tab
+        sessionStorage.setItem("authType", type);
+
+        // Save account data separately
+        localStorage.setItem(
+            getStorageKey(type, "user"),
+            JSON.stringify(userData)
+        );
+
+        localStorage.setItem(
+            getStorageKey(type, "token"),
+            accessToken
+        );
     };
 
-    // Logout
-    const logout = () => {
+   // Logout
+const logout = () => {
 
-        setUser(null);
-        setToken(null);
+    // Remove current account data
+    localStorage.removeItem(
+        getStorageKey(authType, "user")
+    );
 
-        localStorage.removeItem("user");
-        localStorage.removeItem("token");
-    };
+    localStorage.removeItem(
+        getStorageKey(authType, "token")
+    );
+
+    // Clear current tab session
+    sessionStorage.removeItem("authType");
+
+    // Reset React state
+    setUser(null);
+    setToken(null);
+    setAuthType("customer");
+};
 
     // Check user role
     const hasRole = (roles = []) => {
@@ -47,11 +89,9 @@ export const AuthProvider = ({ children }) => {
             : [roles];
 
         const userRoleNames = userRoles.map((role) => {
-
             return typeof role === "string"
                 ? role
                 : role?.name;
-
         });
 
         return roleList.some(role =>
@@ -75,7 +115,6 @@ export const AuthProvider = ({ children }) => {
                     : item?.name;
 
             return permissionName === permission;
-
         });
     };
 
@@ -84,6 +123,7 @@ export const AuthProvider = ({ children }) => {
             value={{
                 user,
                 token,
+                authType,
                 isAuthenticated: !!(token && user),
                 login,
                 logout,

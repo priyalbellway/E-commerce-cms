@@ -60,7 +60,7 @@ function AdminLogin() {
             }
 
             // Save Admin authentication
-            login(user, token);
+            login(user, token, "admin");
 
             // Redirect to Admin Dashboard
             navigate("/admin/dashboard", { replace: true });

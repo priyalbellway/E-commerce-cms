@@ -1,6 +1,8 @@
+
 import { Routes, Route, Navigate } from "react-router-dom";
 
-import ProtectedRoute from "./components/ProtectedRoute";
+
+import AdminRoute from "./components/AdminRoute";
 import AdminLayout from "./layouts/AdminLayout";
 
 import Home from "./pages/customer/Home";
@@ -26,24 +28,26 @@ function App() {
     return (
         <Routes>
 
-            {/* Customer Routes */}
+            {/* Public Customer Routes */}
             <Route path="/" element={<Navigate to="/home" replace />} />
             <Route path="/home" element={<Home />} />
             <Route path="/products" element={<CustomerProducts />} />
             <Route path="/products/:id" element={<ProductDetails />} />
-             <Route path="/categories" element={<CustomerCategories />} />
-             <Route path="/categories/:id" element={<CategoryProducts />} />
+            <Route path="/categories" element={<CustomerCategories />} />
+            <Route path="/categories/:id" element={<CategoryProducts />} />
 
-            {/* Authentication */}
+            {/* Authentication Routes */}
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
             <Route path="/admin/login" element={<AdminLogin />} />
 
-            {/* Admin Routes */}
-            <Route element={<ProtectedRoute requiredRole="Admin" />}>
+            {/* Customer Protected Routes */}
+            {/* Add customer-only protected pages here when needed */}
+
+            {/* Admin Protected Routes */}
+            <Route element={<AdminRoute allowedRoles={["Admin"]} />}>
                 <Route path="/admin" element={<AdminLayout />}>
 
-                    {/* Default Admin Page */}
                     <Route
                         index
                         element={<Navigate to="dashboard" replace />}

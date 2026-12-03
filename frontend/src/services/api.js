@@ -9,12 +9,19 @@ const api = axios.create({
     },
 });
 
-// Attach authentication token
+// Attach authentication token according to login type
 api.interceptors.request.use((config) => {
-    const token = localStorage.getItem("token");
+
+    const authType = sessionStorage.getItem("authType") || "customer";
+
+    const tokenKey = `${authType}_token`;
+
+    const token = localStorage.getItem(tokenKey);
 
     if (token) {
         config.headers.Authorization = `Bearer ${token}`;
+    } else {
+        delete config.headers.Authorization;
     }
 
     return config;

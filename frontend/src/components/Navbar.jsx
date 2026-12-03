@@ -8,7 +8,10 @@ import api from "../services/api";
 import { getProducts } from "../services/productService";
 
 function Navbar() {
-    const { user, logout, isAuthenticated } = useAuth();
+    const { user, logout, isAuthenticated, authType } = useAuth();
+    // Only show customer authentication on public website
+    const isCustomerAuthenticated =
+    isAuthenticated && authType === "customer";
     const navigate = useNavigate();
 
     const [menuOpen, setMenuOpen] = useState(false);
@@ -227,7 +230,7 @@ function Navbar() {
                                 MY ACCOUNT
                             </p>
 
-                            {isAuthenticated ? (
+                            {isCustomerAuthenticated ? (
                                 <>
                                     <div className="flex flex-col gap-[6px] py-2 pb-[15px]">
                                         <strong className="text-[14px] text-white">

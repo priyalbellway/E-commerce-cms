@@ -101,7 +101,7 @@ function Products() {
             <main className="mx-auto w-full max-w-[1600px] px-5 pt-20 pb-12 sm:px-8 lg:px-12 xl:px-16">
 
                 {/* SORT SECTION - RIGHT SIDE */}
-                <div className="mb-4 flex justify-end">
+                <div className="mb-4 flex justify-end py-2">
                     <div className="flex items-center gap-3">
 
                         <SlidersHorizontal

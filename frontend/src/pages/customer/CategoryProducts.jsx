@@ -19,6 +19,14 @@ function CategoryProducts() {
     const [category, setCategory] = useState(null);
     const [products, setProducts] = useState([]);
     const [loading, setLoading] = useState(true);
+    // Always open Category Products page from the top
+    useEffect(() => {
+    window.scrollTo({
+        top: 0,
+        left: 0,
+        behavior: "instant",
+    });
+}, []);
     const [error, setError] = useState("");
 
     const API_URL = (
@@ -105,7 +113,7 @@ function CategoryProducts() {
                 {/* LOADING */}
                 {loading ? (
 
-                    <div className="grid grid-cols-2 gap-x-4 gap-y-10 sm:grid-cols-3 sm:gap-x-6 lg:grid-cols-4">
+                    <div className="grid grid-cols-2 gap-x-4 gap-y-9 sm:grid-cols-3 sm:gap-x-5 lg:grid-cols-4 lg:gap-x-6 xl:grid-cols-5">
 
                         {[1, 2, 3, 4].map((item) => (
                             <div
@@ -164,7 +172,7 @@ function CategoryProducts() {
                                 >
 
                                     {/* PRODUCT IMAGE */}
-                                    <div className="relative aspect-[3/4] overflow-hidden bg-[#191a19]">
+                                    <div className="relative aspect-[3/4] overflow-hidden border border-[#292a27] bg-[#191a19]">
 
                                         {imageUrl ? (
 
@@ -197,7 +205,7 @@ function CategoryProducts() {
                                     </div>
 
                                     {/* PRODUCT INFORMATION */}
-                                    <div className="pt-4">
+                                    <div className="pt-3">
 
                                         <h3 className="truncate font-serif text-base text-[#f4f1e9] sm:text-lg">
                                             {product.name}

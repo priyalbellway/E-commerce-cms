@@ -17,7 +17,15 @@ function ProductDetails() {
 
     const [product, setProduct] = useState(null);
     const [loading, setLoading] = useState(true);
+    
     const [error, setError] = useState("");
+    // Reset page scroll whenever product details page opens
+useEffect(() => {
+    window.scrollTo(0, 0);
+
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+}, [id]);
     const [quantity, setQuantity] = useState(1);
 
     const API_URL = (
@@ -97,7 +105,7 @@ function ProductDetails() {
 
             <Navbar />
 
-            <main className="mx-auto max-w-[1280px] px-5 py-7 sm:px-8 lg:px-12">
+            <main className="mx-auto max-w-[1280px] px-5 pb-7 pt-24 sm:px-5 sm:pt-28 lg:px-10 lg:pt-32">
 
                 {/* BREADCRUMB */}
                 <div className="mb-7 flex flex-wrap items-center gap-2 text-[11px] text-[#85847d]">

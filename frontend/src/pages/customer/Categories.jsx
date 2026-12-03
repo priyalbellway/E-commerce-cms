@@ -9,6 +9,14 @@ import { getCategories } from "../../services/categoryService";
 function Categories() {
     const [categories, setCategories] = useState([]);
     const [loading, setLoading] = useState(true);
+    // Always open Categories page from the top
+    useEffect(() => {
+    window.scrollTo({
+        top: 0,
+        left: 0,
+        behavior: "instant",
+    });
+}, []);
     const [error, setError] = useState("");
 
     const API_URL = (

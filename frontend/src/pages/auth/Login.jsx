@@ -63,7 +63,7 @@ function Login() {
             }
 
             // Save customer authentication
-            login(user, token);
+            login(user, token, "customer");
 
             // Redirect customer to home
             navigate("/home", { replace: true });

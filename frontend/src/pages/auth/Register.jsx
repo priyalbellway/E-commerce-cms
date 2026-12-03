@@ -50,7 +50,7 @@ function Register() {
 
             const { token, user } = response.data;
 
-            login(user, token);
+            login(user, token , "customer");
 
             navigate("/home");
 
