@@ -50,7 +50,7 @@ function Register() {
 
             const { token, user } = response.data;
 
-            login(user, token , "customer");
+            login(user, token, "customer");
 
             navigate("/home");
 
@@ -72,206 +72,263 @@ function Register() {
         }
     };
 
-    return (
-        <div className="min-h-screen flex items-center justify-center bg-[#101113]/75 px-5 py-9 font-['DM_Sans']">
+    const handleGoogleRegister = () => {
+        window.location.href =
+            `${import.meta.env.VITE_BACKEND_URL}/auth/google/redirect`;
+    };
 
-            <div className="grid w-full max-w-[1050px] min-h-[630px] grid-cols-1 overflow-hidden rounded-[22px] bg-[#101113]/75 shadow-[0_20px_60px_rgba(40,35,25,0.10)] md:grid-cols-2">
+    return (
+        <div className="relative flex min-h-screen w-full items-stretch bg-[#101113] font-['DM_Sans']">
+
+            {/* FULL SCREEN BACKGROUND */}
+            <div className="absolute inset-0 bg-[url('/images/login-bg.jpg')] bg-cover bg-center bg-no-repeat" />
+
+            <div className="absolute inset-0 bg-[#101113]/75" />
+
+            {/* FULL SCREEN REGISTER LAYOUT */}
+            <div className="relative z-10 grid min-h-screen w-full grid-cols-1 md:grid-cols-2">
 
                 {/* LEFT BANNER */}
-                <div className="relative flex min-h-[220px] flex-col justify-between bg-[url('https://img.magnific.com/free-photo/side-view-pair-silver-diamond-earrings-with-emerald-black-wall-black_140725-12860.jpg?semt=ais_hybrid&w=740&q=80')] bg-cover bg-center bg-no-repeat p-6 text-white md:min-h-0 md:p-[45px]">
+                <div className="relative flex min-h-[300px] flex-col justify-between overflow-hidden bg-[url('https://img.magnific.com/free-photo/side-view-pair-silver-diamond-earrings-with-emerald-black-wall-black_140725-12860.jpg?semt=ais_hybrid&w=740&q=80')] bg-cover bg-center bg-no-repeat p-8 text-white md:min-h-screen md:p-12">
 
-                    <div className="font-['Playfair_Display'] text-2xl font-bold tracking-wide md:text-[29px]">
-                        NOVA<span className="text-[#d7c5a0]">.</span>
+                    <div className="absolute inset-0 bg-[#101113]/55" />
+
+                    <div className="relative z-10 font-['Playfair_Display'] text-3xl font-bold tracking-wide">
+                        NOVA<span className="text-[#C9A96E]">.</span>
                     </div>
 
-                    <div className="my-8 max-w-[380px] md:my-0">
+                    <div className="relative z-10 my-10 max-w-[420px] md:my-0">
 
-                        <h1 className="mb-3 font-['Playfair_Display'] text-[29px] font-bold leading-tight md:mb-[18px] md:text-[43px]">
+                        <h1 className="mb-5 font-['Playfair_Display'] text-[32px] font-bold leading-tight md:text-[48px]">
                             Make every purchase special.
                         </h1>
 
-                        <p className="text-[13px] leading-[1.8] text-[#e0e3db] md:text-[15px]">
+                        <p className="text-[14px] leading-[1.9] text-[#E8D5AE] md:text-[16px]">
                             Join our shopping community and discover
                             products that match your style.
                             Create your account and start exploring today.
                         </p>
 
+                        <div className="my-7 h-[2px] w-16 bg-[#C9A96E]" />
+
+                        <p className="text-xs text-[#D0C8B8]">
+                            Discover quality. Experience NOVA.
+                        </p>
+
                     </div>
 
-                    <div className="hidden text-xs text-[#d0d4ca] md:block">
+                    <div className="relative z-10 hidden text-xs text-[#D0C8B8] md:block">
                         © 2026 NOVA Store. All rights reserved.
                     </div>
 
                 </div>
 
-                {/* REGISTER FORM */}
-                <div className="flex flex-col justify-center px-6 py-9 sm:px-12 md:px-[50px] md:py-10 bg-[#171819]">
+                {/* RIGHT REGISTER SECTION */}
+                <div className="flex min-h-[650px] items-center justify-center bg-[#101113]/90 px-6 py-12 sm:px-12 md:min-h-screen md:px-14 lg:px-24">
 
-                    <div className="mb-6">
+                    <div className="w-full max-w-[440px]">
 
-                        <h2 className="mb-2.5 font-['Playfair_Display'] text-[29px] font-bold text-[#C9A96E] md:text-[34px]">
-                            Create Account
-                        </h2>
+                        <div className="mb-7">
 
-                        <p className="text-sm text-[#9A9A96]">
-                            Join us today. It only takes a minute.
-                        </p>
+                            <p className="mb-3 text-xs font-semibold uppercase tracking-[3px] text-[#C9A96E]">
+                                Customer Account
+                            </p>
 
-                    </div>
+                            <h2 className="mb-2.5 font-['Playfair_Display'] text-[32px] font-bold text-[#C9A96E] md:text-[40px]">
+                                Create Account
+                            </h2>
 
-                    {error && (
-                        <div
-                            className="mb-5 rounded-lg border border-[#ffd5d1] bg-[#fff1f0] px-4 py-3 text-[13px] leading-relaxed text-[#c0392b]"
-                            role="alert"
+                            <p className="text-sm text-[#9A9A96]">
+                                Join us today. It only takes a minute.
+                            </p>
+
+                        </div>
+
+                        {/* ERROR MESSAGE */}
+                        {error && (
+                            <div
+                                className="mb-5 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-[13px] leading-relaxed text-red-400"
+                                role="alert"
+                            >
+                                {error}
+                            </div>
+                        )}
+
+                        {/* REGISTER FORM */}
+                        <form
+                            className="flex flex-col gap-4"
+                            onSubmit={handleSubmit}
                         >
-                            {error}
-                        </div>
-                    )}
 
-                    <form
-                        className="flex flex-col gap-4"
-                        onSubmit={handleSubmit}
-                    >
+                            {/* NAME */}
+                            <div className="flex flex-col gap-2">
 
-                        {/* NAME */}
-                        <div className="flex flex-col gap-2">
-
-                            <label className="text-[13px] font-semibold text-[#9A9A96]">
-                                Full Name
-                            </label>
-
-                            <input
-                                className="h-[49px] w-full rounded-[9px] border border-[#3A3A38] bg-[#202123] px-[15px] text-sm text-white outline-none transition-all placeholder:text-[#a8aca4] focus:border-[#69785d] focus:bg-[#202123] focus:ring-[3px] focus:ring-[#69785d]/10"
-                                type="text"
-                                name="name"
-                                placeholder="Enter your full name"
-                                value={formData.name}
-                                onChange={handleChange}
-                                autoComplete="name"
-                                required
-                            />
-
-                        </div>
-
-                        {/* EMAIL */}
-                        <div className="flex flex-col gap-2">
-
-                            <label className="text-[13px] font-semibold text-[#9A9A96]">
-                                Email Address
-                            </label>
-
-                            <input
-                                className="h-[49px] w-full rounded-[9px] border border-[#3A3A38] bg-[#202123] px-[15px] text-sm text-white outline-none transition-all placeholder:text-[#a8aca4] focus:border-[#69785d] focus:bg-[#202123] focus:ring-[3px] focus:ring-[#69785d]/10"
-                                type="email"
-                                name="email"
-                                placeholder="Enter your email"
-                                value={formData.email}
-                                onChange={handleChange}
-                                autoComplete="email"
-                                required
-                            />
-
-                        </div>
-
-                        {/* PASSWORD */}
-                        <div className="flex flex-col gap-2">
-
-                            <label className="text-[13px] font-semibold text-[#9A9A96]">
-                                Password
-                            </label>
-
-                            <div className="relative">
+                                <label className="text-[13px] font-semibold text-[#D6D0C4]">
+                                    Full Name
+                                </label>
 
                                 <input
-                                    className="h-[49px] w-full rounded-[9px] border border-[#3A3A38] bg-[#202123] px-[15px] pr-[75px] text-sm text-white outline-none transition-all placeholder:text-[#a8aca4] focus:border-[#69785d]  focus:bg-[#202123] focus:ring-[3px] focus:ring-[#69785d]/10"
-                                    type={showPassword ? "text" : "password"}
-                                    name="password"
-                                    placeholder="Minimum 8 characters"
-                                    value={formData.password}
+                                    className="h-[49px] w-full rounded-[9px] border border-[#3A3A38] bg-[#202123] px-[15px] text-sm text-[#F4F1E9] outline-none transition-all placeholder:text-[#858585] focus:border-[#C9A96E] focus:ring-[3px] focus:ring-[#C9A96E]/10"
+                                    type="text"
+                                    name="name"
+                                    placeholder="Enter your full name"
+                                    value={formData.name}
                                     onChange={handleChange}
-                                    autoComplete="new-password"
-                                    required
-                                    minLength={8}
-                                />
-
-                                <button
-                                    type="button"
-                                    className="absolute right-[13px] top-1/2 -translate-y-1/2 bg-transparent text-xs font-semibold text-[#69785d] hover:text-[#354432]"
-                                    onClick={() => setShowPassword(!showPassword)}
-                                >
-                                    {showPassword ? "Hide" : "Show"}
-                                </button>
-
-                            </div>
-
-                        </div>
-
-                        {/* CONFIRM PASSWORD */}
-                        <div className="flex flex-col gap-2">
-
-                            <label className="text-[13px] font-semibold text-[#9A9A96] ">
-                                Confirm Password
-                            </label>
-
-                            <div className="relative">
-
-                                <input
-                                    className="h-[49px] w-full rounded-[9px]  border-[#3A3A38] bg-[#202123] px-[15px] pr-[75px] text-sm text-white outline-none transition-all placeholder:text-[#a8aca4] focus:border-bg-white focus:bg-[#202123] focus:ring-[3px] focus:ring-[#69785d]/10"
-                                    type={showConfirmPassword ? "text" : "password"}
-                                    name="password_confirmation"
-                                    placeholder="Re-enter your password"
-                                    value={formData.password_confirmation}
-                                    onChange={handleChange}
-                                    autoComplete="new-password"
+                                    autoComplete="name"
                                     required
                                 />
 
-                                <button
-                                    type="button"
-                                    className="absolute right-[13px] top-1/2 -translate-y-1/2 bg-transparent text-xs font-semibold text-[#69785d] hover:text-[#354432]"
-                                    onClick={() =>
-                                        setShowConfirmPassword(!showConfirmPassword)
-                                    }
-                                >
-                                    {showConfirmPassword ? "Hide" : "Show"}
-                                </button>
+                            </div>
+
+                            {/* EMAIL */}
+                            <div className="flex flex-col gap-2">
+
+                                <label className="text-[13px] font-semibold text-[#D6D0C4]">
+                                    Email Address
+                                </label>
+
+                                <input
+                                    className="h-[49px] w-full rounded-[9px] border border-[#3A3A38] bg-[#202123] px-[15px] text-sm text-[#F4F1E9] outline-none transition-all placeholder:text-[#858585] focus:border-[#C9A96E] focus:ring-[3px] focus:ring-[#C9A96E]/10"
+                                    type="email"
+                                    name="email"
+                                    placeholder="Enter your email"
+                                    value={formData.email}
+                                    onChange={handleChange}
+                                    autoComplete="email"
+                                    required
+                                />
 
                             </div>
 
+                            {/* PASSWORD */}
+                            <div className="flex flex-col gap-2">
+
+                                <label className="text-[13px] font-semibold text-[#D6D0C4]">
+                                    Password
+                                </label>
+
+                                <div className="relative">
+
+                                    <input
+                                        className="h-[49px] w-full rounded-[9px] border border-[#3A3A38] bg-[#202123] px-[15px] pr-[75px] text-sm text-[#F4F1E9] outline-none transition-all placeholder:text-[#858585] focus:border-[#C9A96E] focus:ring-[3px] focus:ring-[#C9A96E]/10"
+                                        type={showPassword ? "text" : "password"}
+                                        name="password"
+                                        placeholder="Minimum 8 characters"
+                                        value={formData.password}
+                                        onChange={handleChange}
+                                        autoComplete="new-password"
+                                        required
+                                        minLength={8}
+                                    />
+
+                                    <button
+                                        type="button"
+                                        className="absolute right-[13px] top-1/2 -translate-y-1/2 text-xs font-semibold text-[#C9A96E] hover:text-[#E8D5AE]"
+                                        onClick={() => setShowPassword(!showPassword)}
+                                    >
+                                        {showPassword ? "Hide" : "Show"}
+                                    </button>
+
+                                </div>
+
+                            </div>
+
+                            {/* CONFIRM PASSWORD */}
+                            <div className="flex flex-col gap-2">
+
+                                <label className="text-[13px] font-semibold text-[#D6D0C4]">
+                                    Confirm Password
+                                </label>
+
+                                <div className="relative">
+
+                                    <input
+                                        className="h-[49px] w-full rounded-[9px] border border-[#3A3A38] bg-[#202123] px-[15px] pr-[75px] text-sm text-[#F4F1E9] outline-none transition-all placeholder:text-[#858585] focus:border-[#C9A96E] focus:ring-[3px] focus:ring-[#C9A96E]/10"
+                                        type={showConfirmPassword ? "text" : "password"}
+                                        name="password_confirmation"
+                                        placeholder="Re-enter your password"
+                                        value={formData.password_confirmation}
+                                        onChange={handleChange}
+                                        autoComplete="new-password"
+                                        required
+                                        minLength={8}
+                                    />
+
+                                    <button
+                                        type="button"
+                                        className="absolute right-[13px] top-1/2 -translate-y-1/2 text-xs font-semibold text-[#C9A96E] hover:text-[#E8D5AE]"
+                                        onClick={() =>
+                                            setShowConfirmPassword(!showConfirmPassword)
+                                        }
+                                    >
+                                        {showConfirmPassword ? "Hide" : "Show"}
+                                    </button>
+
+                                </div>
+
+                            </div>
+
+                            {/* SUBMIT BUTTON */}
+                            <button
+                                type="submit"
+                                disabled={loading}
+                                className="mt-2 h-[51px] w-full rounded-[9px] bg-[#C9A96E] text-sm font-semibold text-[#101113] transition-all hover:-translate-y-0.5 hover:bg-[#E8D5AE] hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-65 disabled:hover:translate-y-0"
+                            >
+                                {loading ? "Creating Account..." : "Create Account →"}
+                            </button>
+
+                        </form>
+
+                        {/* DIVIDER */}
+                        <div className="my-5 flex items-center gap-4">
+
+                            <div className="h-px flex-1 bg-[#3A3A38]" />
+
+                            <span className="text-xs text-[#858585]">
+                                OR
+                            </span>
+
+                            <div className="h-px flex-1 bg-[#3A3A38]" />
+
                         </div>
 
-                        {/* SUBMIT BUTTON */}
+                        {/* GOOGLE REGISTER */}
                         <button
-                            type="submit"
-                            disabled={loading}
-                            className="mt-1 h-[51px] w-full rounded-[9px]  text-sm font-semibold bg-[#C9A96E] text-[#101113] transition-all hover:-translate-y-0.5 hover:bg-[#E8D5AE] hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-65 disabled:hover:translate-y-0"
+                            type="button"
+                            onClick={handleGoogleRegister}
+                            className="flex h-[51px] w-full items-center justify-center gap-3 rounded-[9px] border border-[#3A3A38] bg-[#202123] text-sm font-semibold text-[#F4F1E9] transition-all hover:border-[#C9A96E] hover:bg-[#292A2C]"
                         >
-                            {loading ? "Creating Account..." : "Create Account →"}
+                            <img
+                                src="https://www.google.com/favicon.ico"
+                                alt="Google"
+                                className="h-5 w-5"
+                            />
+
+                            Continue with Google
                         </button>
 
-                    </form>
+                        {/* LOGIN LINK */}
+                        <div className="mt-7 text-center text-[13px] text-[#9A9A96]">
 
-                    <div className="mt-6 text-center text-[13px] text-[#858980]">
+                            Already have an account?{" "}
 
-                        Already have an account?{" "}
+                            <Link
+                                to="/login"
+                                className="font-bold text-[#C9A96E] transition-colors hover:text-[#E8D5AE] hover:underline"
+                            >
+                                Sign In
+                            </Link>
 
-                        <Link
-                            to="/login"
-                            className="font-bold text-[#40553b] hover:underline"
-                        >
-                            Sign In
-                        </Link>
+                        </div>
+
+                        <div className="mt-4 text-center text-[11px] text-[#858585]">
+                            Your account is protected with secure authentication.
+                        </div>
 
                     </div>
-
-                    <div className="mt-4 text-center text-[11px] text-[#92968e]">
-                        Your account is protected with secure authentication.
-                    </div>
-
                 </div>
 
             </div>
-
         </div>
     );
 }

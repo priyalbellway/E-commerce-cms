@@ -15,6 +15,9 @@ import CategoryProducts from "./pages/customer/categories/CategoryProducts";
 // Customer Authentication
 import Login from "./pages/auth/customer/Login";
 import Register from "./pages/auth/customer/Register";
+import GoogleCallback from "./pages/auth/customer/GoogleCallback";
+import ForgotPassword from "./pages/auth/customer/ForgotPassword";
+import ResetPassword from "./pages/auth/customer/ResetPassword";
 
 // Admin Authentication
 import AdminLogin from "./pages/auth/admin/AdminLogin";
@@ -46,8 +49,11 @@ function App() {
 
             {/* Authentication Routes */}
             <Route path="/login" element={<Login />} />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
+            <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/register" element={<Register />} />
             <Route path="/admin/login" element={<AdminLogin />} />
+            <Route path="/auth/google/callback" element={<GoogleCallback />} />
 
             {/* Customer Protected Routes */}
             {/* Add customer-only protected pages here when needed */}

@@ -10,6 +10,13 @@ use App\Http\Controllers\Api\CategoryController;
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login']);
 
+// FORGOT PASSWORD & RESET PASSWORD
+Route::post('/forgot-password', [AuthController::class, 'forgotPassword']);
+Route::post('/reset-password', [AuthController::class, 'resetPassword']);
+
+// GOOGLE LOGIN TOKEN EXCHANGE
+Route::post('/auth/google/exchange', [AuthController::class, 'googleExchange']);
+
 // SEPARATE ADMIN LOGIN
 Route::post('/admin/login', [AuthController::class, 'adminLogin']);
 

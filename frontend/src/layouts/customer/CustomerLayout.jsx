@@ -10,7 +10,7 @@ function CustomerLayout() {
 
             {/* Customer Navbar */}
             <Navbar />
-         <h1>this is customerLayout</h1>
+         
             {/* Customer Page Content */}
             <main>
                 <Outlet />
