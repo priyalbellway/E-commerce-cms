@@ -30,6 +30,21 @@ import Products from "./pages/admin/products/Products";
 import AddProduct from "./pages/admin/products/AddProduct";
 import EditProduct from "./pages/admin/products/EditProduct";
 
+// Admin Brand Management
+import Brands from "./pages/admin/brands/Brands";
+import AddBrand from "./pages/admin/brands/AddBrand";
+import EditBrand from "./pages/admin/brands/EditBrand";
+
+// Admin Subcategory Management
+import Subcategories from "./pages/admin/subcategories/Subcategories";
+import AddSubcategory from "./pages/admin/subcategories/AddSubcategory";
+import EditSubcategory from "./pages/admin/subcategories/EditSubcategory";
+
+// Admin Subcategory Group Management
+import SubcategoryGroups from "./pages/admin/subcategory-groups/SubcategoryGroups";
+import AddSubcategoryGroup from "./pages/admin/subcategory-groups/AddSubcategoryGroup";
+import EditSubcategoryGroup from "./pages/admin/subcategory-groups/EditSubcategoryGroup";
+
 // Admin Category Management
 import Categories from "./pages/admin/categories/Categories";
 import AddCategory from "./pages/admin/categories/AddCategory";
@@ -77,6 +92,20 @@ function App() {
                     <Route path="categories/add" element={<AddCategory />} />
                     <Route path="categories/edit/:id" element={<EditCategory />} />
 
+                    {/* Subcategory Group Management */}
+                   <Route path="subcategory-groups" element={<SubcategoryGroups />} />
+                   <Route path="subcategory-groups/add" element={<AddSubcategoryGroup />} />
+                   <Route path="subcategory-groups/edit/:id" element={<EditSubcategoryGroup />} />
+
+                    {/* Subcategory Management */}
+                <Route path="subcategories" element={<Subcategories />} />
+                <Route path="subcategories/add" element={<AddSubcategory />} />
+                <Route path="subcategories/edit/:id" element={<EditSubcategory />} />
+
+                   {/* Brand Management */}
+                   <Route path="brands" element={<Brands />} />
+                   <Route path="brands/add" element={<AddBrand />} />
+                    <Route path="brands/edit/:id" element={<EditBrand />} />
                 </Route>
             </Route>
 

@@ -3,28 +3,48 @@
 namespace App\Http\Controllers\Api;
 
 
-
 use App\Http\Controllers\Controller;
 use App\Models\Category;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 
 class CategoryController extends Controller
 {
+    // Add image URL to category
+    private function addImageUrl($category)
+    {
+        $category->setAttribute(
+            'image_url',
+            $category->image
+                ? asset('storage/' . $category->image)
+                : null
+        );
+
+        return $category;
+    }
+
+    // Relationships needed in category responses
+    private function categoryRelations()
+    {
+        return [
+            'subcategoryGroups.subcategories'
+        ];
+    }
+
     // 1. Get all categories
     public function index()
     {
-        $categories = Category::withCount('products')
+        $categories = Category::with($this->categoryRelations())
+            ->withCount([
+                'products',
+                'subcategoryGroups'
+            ])
             ->latest()
             ->get();
 
         $categories->each(function ($category) {
-            $category->setAttribute(
-                'image_url',
-                $category->image
-                    ? asset('storage/' . $category->image)
-                    : null
-            );
+            $this->addImageUrl($category);
         });
 
         return response()->json([
@@ -37,15 +57,14 @@ class CategoryController extends Controller
     // 2. Get single category
     public function show($id)
     {
-        $category = Category::withCount('products')
+        $category = Category::with($this->categoryRelations())
+            ->withCount([
+                'products',
+                'subcategoryGroups'
+            ])
             ->findOrFail($id);
 
-        $category->setAttribute(
-            'image_url',
-            $category->image
-                ? asset('storage/' . $category->image)
-                : null
-        );
+        $this->addImageUrl($category);
 
         return response()->json([
             'status' => true,
@@ -59,7 +78,6 @@ class CategoryController extends Controller
     {
         $validated = $request->validate([
             'name' => 'required|string|max:255|unique:categories,name',
-            'description' => 'nullable|string',
             'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
         ]);
 
@@ -70,12 +88,9 @@ class CategoryController extends Controller
 
         $category = Category::create($validated);
 
-        $category->setAttribute(
-            'image_url',
-            $category->image
-                ? asset('storage/' . $category->image)
-                : null
-        );
+        $category->load($this->categoryRelations());
+
+        $this->addImageUrl($category);
 
         return response()->json([
             'status' => true,
@@ -90,8 +105,13 @@ class CategoryController extends Controller
         $category = Category::findOrFail($id);
 
         $validated = $request->validate([
-            'name' => 'sometimes|required|string|max:255|unique:categories,name,' . $id,
-            'description' => 'sometimes|nullable|string',
+            'name' => [
+                'sometimes',
+                'required',
+                'string',
+                'max:255',
+                Rule::unique('categories', 'name')->ignore($id),
+            ],
             'image' => 'sometimes|nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
         ]);
 
@@ -108,11 +128,12 @@ class CategoryController extends Controller
         try {
             $category->update($validated);
 
-            // Delete old image only after successful update
+            // Delete the old image only after successful update
             if ($newImage && $oldImage) {
                 Storage::disk('public')->delete($oldImage);
             }
         } catch (\Throwable $e) {
+            // Clean up newly uploaded image if update fails
             if ($newImage) {
                 Storage::disk('public')->delete($newImage);
             }
@@ -121,13 +142,9 @@ class CategoryController extends Controller
         }
 
         $category->refresh();
+        $category->load($this->categoryRelations());
 
-        $category->setAttribute(
-            'image_url',
-            $category->image
-                ? asset('storage/' . $category->image)
-                : null
-        );
+        $this->addImageUrl($category);
 
         return response()->json([
             'status' => true,
@@ -141,11 +158,14 @@ class CategoryController extends Controller
     {
         $category = Category::findOrFail($id);
 
-        // Prevent deleting categories that contain products
-        if ($category->products()->exists()) {
+        // Prevent deletion if products or groups are assigned
+        if (
+            $category->products()->exists() ||
+            $category->subcategoryGroups()->exists()
+        ) {
             return response()->json([
                 'status' => false,
-                'message' => 'Cannot delete category because products are assigned to it.'
+                'message' => 'Cannot delete category because subcategory groups or products are assigned to it.'
             ], 422);
         }
 

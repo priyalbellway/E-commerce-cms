@@ -1,57 +1,59 @@
 
-import {
-    NavLink,
-} from "react-router-dom";
+import { NavLink } from "react-router-dom";
 
 import {
     LayoutDashboard,
     Package,
     Tags,
-    ShoppingCart,
-    Users,
-    UserCircle,
+    Award,
+    Layers,
+    FolderTree,
     LogOut,
-    Home,
 } from "lucide-react";
 
 function Sidebar({ onLogout }) {
 
-    const menuItems = [
+    const menuSections = [
         {
-            name: "Dashboard",
-            path: "/admin/dashboard",
-            icon: LayoutDashboard,
+            title: "OVERVIEW",
+            items: [
+                {
+                    name: "Dashboard",
+                    path: "/admin/dashboard",
+                    icon: LayoutDashboard,
+                },
+            ],
         },
         {
-            name: "Products",
-            path: "/admin/products",
-            icon: Package,
+            title: "CATALOG MANAGEMENT",
+            items: [
+                {
+                    name: "Products",
+                    path: "/admin/products",
+                    icon: Package,
+                },
+                {
+                    name: "Categories",
+                    path: "/admin/categories",
+                    icon: Tags,
+                },
+                {
+                    name: "Subcategory Groups",
+                    path: "/admin/subcategory-groups",
+                    icon: FolderTree,
+                },
+                {
+                    name: "Subcategories",
+                    path: "/admin/subcategories",
+                    icon: Layers,
+                },
+                {
+                    name: "Brands",
+                    path: "/admin/brands",
+                    icon: Award,
+                },
+            ],
         },
-        {
-            name: "Categories",
-            path: "/admin/categories",
-            icon: Tags,
-        },
-        // {
-        //     name: "Orders",
-        //     path: "/admin/orders",
-        //     icon: ShoppingCart,
-        // },
-        // {
-        //     name: "Customers",
-        //     path: "/admin/customers",
-        //     icon: Users,
-        // },
-        // {
-        //     name: "Profile",
-        //     path: "/admin/profile",
-        //     icon: UserCircle,
-        // },
-        // {
-        //     name: "Home",
-        //     path: "/admin/home",
-        //     icon: Home,
-        // },
     ];
 
     return (
@@ -59,7 +61,6 @@ function Sidebar({ onLogout }) {
 
             {/* Brand */}
             <div className="border-b border-white/10 px-2.5 pb-7">
-
                 <h2 className="text-center font-serif text-2xl font-semibold tracking-wider text-[#c9a96e] md:text-left">
                     <span className="hidden md:inline">NOVA.</span>
                     <span className="md:hidden">N</span>
@@ -68,47 +69,60 @@ function Sidebar({ onLogout }) {
                 <span className="mt-1.5 hidden text-[10px] tracking-[2px] text-gray-400 md:block">
                     ADMIN PANEL
                 </span>
-
             </div>
 
-            {/* Navigation */}
-            <nav className="mt-8 flex flex-1 flex-col gap-2 overflow-y-auto">
+            {/* Navigation Sections */}
+            <nav className="mt-8 flex flex-1 flex-col gap-7 overflow-y-auto">
 
-                <p className="mb-2 ml-2.5 hidden text-[11px] font-semibold tracking-[2px] text-gray-500 md:block">
-                    MENU
-                </p>
+                {menuSections.map((section) => (
+                    <div key={section.title}>
 
-                {menuItems.map((item) => {
+                        {/* Section Heading */}
+                        <p className="mb-3 ml-2.5 hidden text-[10px] font-semibold tracking-[2px] text-gray-500 md:block">
+                            {section.title}
+                        </p>
 
-                    const Icon = item.icon;
+                        {/* Section Items */}
+                        <div className="flex flex-col gap-2">
 
-                    return (
-                        <NavLink
-                            to={item.path}
-                            key={item.name}
-                            title={item.name}
-                            className={({ isActive }) =>
-                                `flex items-center justify-center gap-[13px] rounded-sm px-3 py-3 text-sm transition-all duration-300 md:justify-start ${
-                                    isActive
-                                        ? "border-l-[3px] border-[#c9a96e] bg-[#34302A] text-[#c9a96e]"
-                                        : "border-l-[3px] border-transparent text-gray-400 hover:bg-[#292929] hover:text-[#f4f1e9]"
-                                }`
-                            }
-                        >
-                            <Icon size={19} className="shrink-0" />
+                            {section.items.map((item) => {
 
-                            <span className="hidden md:inline">
-                                {item.name}
-                            </span>
+                                const Icon = item.icon;
 
-                        </NavLink>
-                    );
-                })}
+                                return (
+                                    <NavLink
+                                        to={item.path}
+                                        key={item.name}
+                                        title={item.name}
+                                        className={({ isActive }) =>
+                                            `flex items-center justify-center gap-[13px] rounded-sm px-3 py-3 text-sm transition-all duration-300 md:justify-start ${
+                                                isActive
+                                                    ? "border-l-[3px] border-[#c9a96e] bg-[#34302A] text-[#c9a96e]"
+                                                    : "border-l-[3px] border-transparent text-gray-400 hover:bg-[#292929] hover:text-[#f4f1e9]"
+                                            }`
+                                        }
+                                    >
+                                        <Icon size={19} className="shrink-0" />
+
+                                        <span className="hidden md:inline">
+                                            {item.name}
+                                        </span>
+                                    </NavLink>
+                                );
+                            })}
+
+                        </div>
+                    </div>
+                ))}
 
             </nav>
 
-            {/* Logout */}
+            {/* Account / Logout */}
             <div className="mt-auto border-t border-white/10 pt-5">
+
+                <p className="mb-3 ml-2.5 hidden text-[10px] font-semibold tracking-[2px] text-gray-500 md:block">
+                    ACCOUNT
+                </p>
 
                 <button
                     type="button"
@@ -121,7 +135,6 @@ function Sidebar({ onLogout }) {
                     <span className="hidden md:inline">
                         Logout
                     </span>
-
                 </button>
 
             </div>

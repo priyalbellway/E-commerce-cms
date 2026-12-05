@@ -11,12 +11,20 @@ import {
 
 import { createProduct } from "../../../services/productService";
 import { getCategories } from "../../../services/categoryService";
+import { getBrands } from "../../../services/brandService";
+import { getSubcategories } from "../../../services/subcategoryService";
+import { getSubcategoryGroups } from "../../../services/subcategoryGroupService";
 
 function AddProduct() {
     const navigate = useNavigate();
 
+    const [brands, setBrands] = useState([]);
     const [categories, setCategories] = useState([]);
+    const [groups, setGroups] = useState([]);
+    const [subcategories, setSubcategories] = useState([]);
+
     const [loading, setLoading] = useState(false);
+    const [fetching, setFetching] = useState(true);
     const [error, setError] = useState("");
 
     const [formData, setFormData] = useState({
@@ -24,37 +32,62 @@ function AddProduct() {
         description: "",
         price: "",
         stock: "",
+        brand_id: "",
         category_id: "",
+        subcategory_group_id: "",
+        subcategory_id: "",
         status: "1",
         image: null,
     });
 
-    const [preview, setPreview] = useState(null);
+    const [preview, setPreview] = useState("");
 
-    // Fetch categories
+    // Fetch all dropdown data
     useEffect(() => {
-        const fetchCategories = async () => {
+        const fetchDropdownData = async () => {
             try {
-                const response = await getCategories();
+                const [
+                    brandResponse,
+                    categoryResponse,
+                    groupResponse,
+                    subcategoryResponse,
+                ] = await Promise.all([
+                    getBrands(),
+                    getCategories(),
+                    getSubcategoryGroups(),
+                    getSubcategories(),
+                ]);
 
-                const categoryData =
-                    response?.data?.data ??
-                    response?.data ??
-                    [];
+                setBrands(brandResponse?.data ?? []);
+                setCategories(categoryResponse?.data ?? []);
+                setGroups(groupResponse?.data ?? []);
+                setSubcategories(subcategoryResponse?.data ?? []);
 
-                setCategories(
-                    Array.isArray(categoryData) ? categoryData : []
-                );
             } catch (err) {
-                console.error("Category fetch error:", err);
-                setError("Unable to load categories.");
+                console.error("Dropdown data error:", err);
+                setError("Unable to load catalog data.");
+            } finally {
+                setFetching(false);
             }
         };
 
-        fetchCategories();
+        fetchDropdownData();
     }, []);
 
-    // Clean up image preview URL
+    // Filter groups according to selected category
+    const filteredGroups = groups.filter(
+        (group) =>
+            String(group.category_id) === String(formData.category_id)
+    );
+
+    // Filter subcategories according to selected group
+    const filteredSubcategories = subcategories.filter(
+        (subcategory) =>
+            String(subcategory.subcategory_group_id) ===
+            String(formData.subcategory_group_id)
+    );
+
+    // Cleanup image preview URL
     useEffect(() => {
         return () => {
             if (preview) {
@@ -63,7 +96,7 @@ function AddProduct() {
         };
     }, [preview]);
 
-    // Handle input changes
+    // Handle normal input changes
     const handleChange = (e) => {
         const { name, value } = e.target;
 
@@ -73,9 +106,32 @@ function AddProduct() {
         }));
     };
 
+    // Handle category selection
+    const handleCategoryChange = (e) => {
+        const categoryId = e.target.value;
+
+        setFormData((prev) => ({
+            ...prev,
+            category_id: categoryId,
+            subcategory_group_id: "",
+            subcategory_id: "",
+        }));
+    };
+
+    // Handle group selection
+    const handleGroupChange = (e) => {
+        const groupId = e.target.value;
+
+        setFormData((prev) => ({
+            ...prev,
+            subcategory_group_id: groupId,
+            subcategory_id: "",
+        }));
+    };
+
     // Handle image upload
     const handleImageChange = (e) => {
-        const file = e.target.files[0];
+        const file = e.target.files?.[0];
 
         if (!file) return;
 
@@ -94,24 +150,43 @@ function AddProduct() {
             image: null,
         }));
 
-        setPreview(null);
+        setPreview("");
     };
 
     // Submit product
     const handleSubmit = async (e) => {
         e.preventDefault();
 
-        setLoading(true);
         setError("");
 
+        if (
+            !formData.brand_id ||
+            !formData.category_id ||
+            !formData.subcategory_group_id ||
+            !formData.subcategory_id
+        ) {
+            setError("Please select all product classification fields.");
+            return;
+        }
+
         try {
+            setLoading(true);
+
             const data = new FormData();
 
-            data.append("name", formData.name);
+            data.append("name", formData.name.trim());
             data.append("description", formData.description);
             data.append("price", formData.price);
             data.append("stock", formData.stock);
+
+            data.append("brand_id", formData.brand_id);
             data.append("category_id", formData.category_id);
+            data.append(
+                "subcategory_group_id",
+                formData.subcategory_group_id
+            );
+            data.append("subcategory_id", formData.subcategory_id);
+
             data.append("status", formData.status);
 
             if (formData.image) {
@@ -122,19 +197,23 @@ function AddProduct() {
 
             alert("Product added successfully!");
             navigate("/admin/products");
+
         } catch (err) {
             console.error("Product creation error:", err);
 
+            const validationErrors = err.response?.data?.errors;
+
             setError(
-                err.response?.data?.message ||
-                "Failed to add product. Please try again."
+                validationErrors
+                    ? Object.values(validationErrors).flat().join(" ")
+                    : err.response?.data?.message ||
+                      "Failed to add product. Please try again."
             );
         } finally {
             setLoading(false);
         }
     };
 
-    // Common input styling
     const inputClass =
         "w-full rounded-md border border-[#353630] bg-[#101113] px-3 py-2.5 text-sm text-[#f4f1e9] outline-none transition placeholder:text-gray-600 focus:border-[#c9a96e]";
 
@@ -179,13 +258,19 @@ function AddProduct() {
                 </div>
             )}
 
+            {fetching && (
+                <p className="mb-5 text-sm text-gray-400">
+                    Loading catalog information...
+                </p>
+            )}
+
             {/* Main Form */}
             <form
                 onSubmit={handleSubmit}
                 className="rounded-lg border border-[#353630] bg-[#18191b] p-5 sm:p-7"
             >
 
-                {/* 1. Product Information - 2 Column Grid */}
+                {/* Product Information */}
                 <section className="mb-7">
                     <h2 className={sectionTitleClass}>
                         Product Information
@@ -193,10 +278,9 @@ function AddProduct() {
 
                     <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
 
-                        {/* Product Name */}
                         <div>
                             <label className={labelClass}>
-                                Product Name <span className="text-[#c9a96e]">*</span>
+                                Product Name *
                             </label>
 
                             <input
@@ -210,7 +294,6 @@ function AddProduct() {
                             />
                         </div>
 
-                        {/* Description */}
                         <div>
                             <label className={labelClass}>
                                 Product Description
@@ -225,65 +308,54 @@ function AddProduct() {
                                 className={`${inputClass} resize-y leading-5`}
                             />
                         </div>
+
                     </div>
                 </section>
 
-                {/* 2. Pricing & Inventory - 4 Column Grid */}
+                {/* Product Classification */}
                 <section className="mb-7">
                     <h2 className={sectionTitleClass}>
-                        Pricing & Inventory
+                        Product Classification
                     </h2>
 
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-4">
 
-                        {/* Price */}
+                        {/* Brand */}
                         <div>
                             <label className={labelClass}>
-                                Price (₹) <span className="text-[#c9a96e]">*</span>
+                                Brand *
                             </label>
 
-                            <input
-                                type="number"
-                                name="price"
-                                value={formData.price}
+                            <select
+                                name="brand_id"
+                                value={formData.brand_id}
                                 onChange={handleChange}
-                                min="0"
-                                step="0.01"
                                 required
-                                placeholder="0.00"
+                                disabled={fetching}
                                 className={inputClass}
-                            />
+                            >
+                                <option value="">Select Brand</option>
+
+                                {brands.map((brand) => (
+                                    <option key={brand.id} value={brand.id}>
+                                        {brand.name}
+                                    </option>
+                                ))}
+                            </select>
                         </div>
 
-                        {/* Stock */}
+                        {/* Main Category */}
                         <div>
                             <label className={labelClass}>
-                                Stock Quantity <span className="text-[#c9a96e]">*</span>
-                            </label>
-
-                            <input
-                                type="number"
-                                name="stock"
-                                value={formData.stock}
-                                onChange={handleChange}
-                                min="0"
-                                required
-                                placeholder="Enter stock"
-                                className={inputClass}
-                            />
-                        </div>
-
-                        {/* Category */}
-                        <div>
-                            <label className={labelClass}>
-                                Category <span className="text-[#c9a96e]">*</span>
+                                Main Category *
                             </label>
 
                             <select
                                 name="category_id"
                                 value={formData.category_id}
-                                onChange={handleChange}
+                                onChange={handleCategoryChange}
                                 required
+                                disabled={fetching}
                                 className={inputClass}
                             >
                                 <option value="">Select Category</option>
@@ -299,7 +371,133 @@ function AddProduct() {
                             </select>
                         </div>
 
-                        {/* Status */}
+                        {/* Subcategory Group */}
+                        <div>
+                            <label className={labelClass}>
+                                Subcategory Group *
+                            </label>
+
+                            <select
+                                name="subcategory_group_id"
+                                value={formData.subcategory_group_id}
+                                onChange={handleGroupChange}
+                                required
+                                disabled={
+                                    !formData.category_id || fetching
+                                }
+                                className={`${inputClass} disabled:cursor-not-allowed disabled:opacity-50`}
+                            >
+                                <option value="">
+                                    {formData.category_id
+                                        ? "Select Group"
+                                        : "Select Category First"}
+                                </option>
+
+                                {filteredGroups.map((group) => (
+                                    <option
+                                        key={group.id}
+                                        value={group.id}
+                                    >
+                                        {group.name}
+                                    </option>
+                                ))}
+                            </select>
+
+                            {formData.category_id &&
+                                filteredGroups.length === 0 && (
+                                    <p className="mt-2 text-xs text-yellow-500">
+                                        No groups found for this category.
+                                    </p>
+                                )}
+                        </div>
+
+                        {/* Subcategory */}
+                        <div>
+                            <label className={labelClass}>
+                                Subcategory *
+                            </label>
+
+                            <select
+                                name="subcategory_id"
+                                value={formData.subcategory_id}
+                                onChange={handleChange}
+                                required
+                                disabled={
+                                    !formData.subcategory_group_id ||
+                                    fetching
+                                }
+                                className={`${inputClass} disabled:cursor-not-allowed disabled:opacity-50`}
+                            >
+                                <option value="">
+                                    {formData.subcategory_group_id
+                                        ? "Select Subcategory"
+                                        : "Select Group First"}
+                                </option>
+
+                                {filteredSubcategories.map((subcategory) => (
+                                    <option
+                                        key={subcategory.id}
+                                        value={subcategory.id}
+                                    >
+                                        {subcategory.name}
+                                    </option>
+                                ))}
+                            </select>
+
+                            {formData.subcategory_group_id &&
+                                filteredSubcategories.length === 0 && (
+                                    <p className="mt-2 text-xs text-yellow-500">
+                                        No subcategories found for this group.
+                                    </p>
+                                )}
+                        </div>
+
+                    </div>
+                </section>
+
+                {/* Pricing & Inventory */}
+                <section className="mb-7">
+                    <h2 className={sectionTitleClass}>
+                        Pricing & Inventory
+                    </h2>
+
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+
+                        <div>
+                            <label className={labelClass}>
+                                Price (₹) *
+                            </label>
+
+                            <input
+                                type="number"
+                                name="price"
+                                value={formData.price}
+                                onChange={handleChange}
+                                min="0"
+                                step="0.01"
+                                required
+                                placeholder="0.00"
+                                className={inputClass}
+                            />
+                        </div>
+
+                        <div>
+                            <label className={labelClass}>
+                                Stock Quantity *
+                            </label>
+
+                            <input
+                                type="number"
+                                name="stock"
+                                value={formData.stock}
+                                onChange={handleChange}
+                                min="0"
+                                required
+                                placeholder="Enter stock"
+                                className={inputClass}
+                            />
+                        </div>
+
                         <div>
                             <label className={labelClass}>
                                 Product Status
@@ -315,10 +513,11 @@ function AddProduct() {
                                 <option value="0">Inactive</option>
                             </select>
                         </div>
+
                     </div>
                 </section>
 
-                {/* 3. Product Image - Single Full Width Section */}
+                {/* Product Image */}
                 <section className="mb-7">
                     <h2 className={sectionTitleClass}>
                         Product Image
@@ -326,16 +525,25 @@ function AddProduct() {
 
                     <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_220px]">
 
-                        {/* Image Upload */}
                         <div>
                             <label className="group relative flex min-h-[220px] cursor-pointer flex-col items-center justify-center overflow-hidden rounded-md border border-dashed border-[#555044] bg-[#101113] p-5 transition hover:border-[#c9a96e]">
 
                                 {preview ? (
-                                    <img
-                                        src={preview}
-                                        alt="Product preview"
-                                        className="absolute inset-0 h-full w-full object-contain p-3"
-                                    />
+                                    <>
+                                        <img
+                                            src={preview}
+                                            alt="Product preview"
+                                            className="absolute inset-0 h-full w-full object-contain p-3"
+                                        />
+
+                                        <button
+                                            type="button"
+                                            onClick={removeImage}
+                                            className="absolute right-3 top-3 z-10 rounded-full bg-black/80 p-2 text-white hover:text-red-400"
+                                        >
+                                            <X size={16} />
+                                        </button>
+                                    </>
                                 ) : (
                                     <>
                                         <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full border border-[#c9a96e]/20 bg-[#c9a96e]/10">
@@ -350,7 +558,7 @@ function AddProduct() {
                                         </p>
 
                                         <p className="mt-1 text-xs text-gray-500">
-                                            Drag or click to browse your image
+                                            Click to browse your image
                                         </p>
 
                                         <span className="mt-4 rounded-md border border-[#555044] px-4 py-2 text-xs text-[#c9a96e] transition group-hover:border-[#c9a96e]">
@@ -362,19 +570,17 @@ function AddProduct() {
 
                                 <input
                                     type="file"
-                                    accept="image/png,image/jpeg,image/jpg"
+                                    accept="image/png,image/jpeg,image/jpg,image/webp"
                                     onChange={handleImageChange}
-                                    required={!formData.image}
                                     className="hidden"
                                 />
                             </label>
 
                             <p className="mt-2 text-[10px] text-gray-600">
-                                Supported formats: JPG, JPEG and PNG.
+                                Image is optional. Supported: JPG, JPEG, PNG, WEBP.
                             </p>
                         </div>
 
-                        {/* Image Details */}
                         <div className="flex flex-col justify-center rounded-md border border-[#353630] bg-[#101113] p-4">
 
                             <ImagePlus
@@ -391,27 +597,17 @@ function AddProduct() {
                                 Keep the product centered with a clean background.
                             </p>
 
-                            {preview && (
-                                <div className="mt-4 border-t border-[#353630] pt-3">
-                                    <p className="mb-2 truncate text-[10px] text-gray-400">
-                                        {formData.image?.name}
-                                    </p>
-
-                                    <button
-                                        type="button"
-                                        onClick={removeImage}
-                                        className="flex items-center gap-1 text-xs text-red-400 transition hover:text-red-300"
-                                    >
-                                        <X size={13} />
-                                        Remove Image
-                                    </button>
-                                </div>
+                            {formData.image && (
+                                <p className="mt-4 truncate border-t border-[#353630] pt-3 text-[10px] text-gray-400">
+                                    {formData.image.name}
+                                </p>
                             )}
                         </div>
+
                     </div>
                 </section>
 
-                {/* Bottom Buttons */}
+                {/* Buttons */}
                 <div className="flex flex-wrap justify-end gap-3 border-t border-[#353630] pt-5">
 
                     <button
@@ -424,11 +620,12 @@ function AddProduct() {
 
                     <button
                         type="submit"
-                        disabled={loading}
+                        disabled={loading || fetching}
                         className="rounded-md bg-[#c9a96e] px-6 py-2.5 text-xs font-semibold text-[#101113] transition hover:bg-[#dfc18a] disabled:cursor-not-allowed disabled:opacity-50"
                     >
                         {loading ? "Saving Product..." : "Save Product"}
                     </button>
+
                 </div>
             </form>
         </div>

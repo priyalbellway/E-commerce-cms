@@ -114,7 +114,7 @@ function Categories() {
                     </h1>
 
                     <p className="mt-2 text-sm text-gray-400">
-                        Organize and manage your store categories.
+                        Manage main categories and their subcategory groups.
                     </p>
                 </div>
 
@@ -232,7 +232,7 @@ function Categories() {
                     </h2>
 
                     <p className="mt-1 text-[10px] text-gray-500">
-                        Categories without images
+                        Categories where image is optional
                     </p>
                 </div>
 
@@ -363,9 +363,9 @@ function Categories() {
                                             {category.name}
                                         </h3>
 
-                                        <p className="mt-1 max-w-[350px] truncate text-xs text-gray-500">
-                                            {category.description || "No description available"}
-                                        </p>
+                                       <p className="mt-1 text-xs text-gray-500">
+    {category.subcategory_groups_count ?? 0} Subcategory Groups
+</p>
 
                                         <p className="mt-2 text-xs text-[#c9a96e] sm:hidden">
                                             {category.products_count ?? 0} Products
@@ -398,10 +398,10 @@ function Categories() {
                                             className={`mt-2 inline-flex rounded-full px-3 py-1 text-[10px] font-medium ${
                                                 category.image_url
                                                     ? "bg-green-500/10 text-green-400"
-                                                    : "bg-red-500/10 text-red-400"
+                                                    : "bg-white/10 text-gray-400"
                                             }`}
                                         >
-                                            {category.image_url ? "Uploaded" : "Missing"}
+                                            {category.image_url ? "Uploaded" : "Optional"}
                                         </span>
                                     </div>
 

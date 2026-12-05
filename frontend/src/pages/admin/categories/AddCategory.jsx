@@ -3,9 +3,9 @@ import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import {
     ArrowLeft,
-    Upload,
     FolderPlus,
     ImagePlus,
+    X,
 } from "lucide-react";
 
 import { createCategory } from "../../../services/categoryService";
@@ -15,7 +15,6 @@ function AddCategory() {
 
     const [formData, setFormData] = useState({
         name: "",
-        description: "",
         image: null,
     });
 
@@ -29,7 +28,7 @@ function AddCategory() {
     const labelClass =
         "mb-2 block text-xs font-medium text-gray-400";
 
-    // Handle input changes
+    // Handle category name
     const handleChange = (e) => {
         const { name, value } = e.target;
 
@@ -41,16 +40,30 @@ function AddCategory() {
 
     // Handle image upload
     const handleImageChange = (e) => {
-        const file = e.target.files[0];
+        const file = e.target.files?.[0];
 
-        if (file) {
-            setFormData((prev) => ({
-                ...prev,
-                image: file,
-            }));
+        if (!file) return;
 
-            setPreview(URL.createObjectURL(file));
+        setFormData((prev) => ({
+            ...prev,
+            image: file,
+        }));
+
+        setPreview(URL.createObjectURL(file));
+    };
+
+    // Remove selected image
+    const removeImage = () => {
+        if (preview) {
+            URL.revokeObjectURL(preview);
         }
+
+        setFormData((prev) => ({
+            ...prev,
+            image: null,
+        }));
+
+        setPreview(null);
     };
 
     // Submit category
@@ -63,8 +76,7 @@ function AddCategory() {
         try {
             const data = new FormData();
 
-            data.append("name", formData.name);
-            data.append("description", formData.description);
+            data.append("name", formData.name.trim());
 
             if (formData.image) {
                 data.append("image", formData.image);
@@ -75,13 +87,22 @@ function AddCategory() {
             alert("Category added successfully!");
 
             navigate("/admin/categories");
+
         } catch (err) {
             console.error("Category creation error:", err);
 
-            setError(
-                err.response?.data?.message ||
-                "Failed to add category. Please try again."
-            );
+            const validationErrors = err.response?.data?.errors;
+
+            if (validationErrors) {
+                setError(
+                    Object.values(validationErrors).flat().join(" ")
+                );
+            } else {
+                setError(
+                    err.response?.data?.message ||
+                    "Failed to add category. Please try again."
+                );
+            }
         } finally {
             setLoading(false);
         }
@@ -92,6 +113,7 @@ function AddCategory() {
 
             {/* Header */}
             <div className="mb-7">
+
                 <Link
                     to="/admin/categories"
                     className="mb-4 inline-flex items-center gap-2 text-sm text-gray-400 transition hover:text-[#c9a96e]"
@@ -101,13 +123,14 @@ function AddCategory() {
                 </Link>
 
                 <div className="flex items-center justify-between">
+
                     <div>
                         <h1 className="text-2xl font-semibold">
                             Add New Category
                         </h1>
 
                         <p className="mt-2 text-sm text-gray-400">
-                            Create a new category for your NOVA store.
+                            Create a new main category for your NOVA store.
                         </p>
                     </div>
 
@@ -115,6 +138,7 @@ function AddCategory() {
                         size={32}
                         className="text-[#c9a96e]"
                     />
+
                 </div>
             </div>
 
@@ -138,42 +162,24 @@ function AddCategory() {
                         Category Information
                     </h2>
 
-                    <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                    <div>
+                        <label className={labelClass}>
+                            Category Name
+                            <span className="text-[#c9a96e]"> *</span>
+                        </label>
 
-                        {/* Category Name */}
-                        <div>
-                            <label className={labelClass}>
-                                Category Name *
-                            </label>
-
-                            <input
-                                type="text"
-                                name="name"
-                                value={formData.name}
-                                onChange={handleChange}
-                                required
-                                placeholder="Enter category name"
-                                className={inputClass}
-                            />
-                        </div>
-
-                        {/* Description */}
-                        <div>
-                            <label className={labelClass}>
-                                Description
-                            </label>
-
-                            <textarea
-                                name="description"
-                                value={formData.description}
-                                onChange={handleChange}
-                                rows={3}
-                                placeholder="Enter category description"
-                                className={`${inputClass} resize-none`}
-                            />
-                        </div>
-
+                        <input
+                            type="text"
+                            name="name"
+                            value={formData.name}
+                            onChange={handleChange}
+                            required
+                            maxLength={255}
+                            placeholder="e.g. Men, Women, Kids"
+                            className={inputClass}
+                        />
                     </div>
+
                 </div>
 
                 {/* Category Image */}
@@ -181,48 +187,64 @@ function AddCategory() {
 
                     <h2 className="mb-5 border-b border-[#353630] pb-3 text-sm font-semibold tracking-wide">
                         Category Image
+                        <span className="ml-2 text-xs font-normal text-gray-500">
+                            (Optional)
+                        </span>
                     </h2>
 
                     <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_220px]">
 
                         {/* Image Upload */}
                         <div>
+
                             <label className={labelClass}>
                                 Upload Image
                             </label>
 
-                            <label className="flex min-h-[220px] cursor-pointer flex-col items-center justify-center rounded-md border-2 border-dashed border-[#555044] bg-[#101113] p-5 transition hover:border-[#c9a96e]">
+                            {preview ? (
+                                <div className="relative flex min-h-[220px] items-center justify-center rounded-md border border-[#555044] bg-[#101113] p-4">
 
-                                {preview ? (
                                     <img
                                         src={preview}
                                         alt="Category preview"
-                                        className="h-[190px] w-full rounded-md object-contain"
+                                        className="max-h-[190px] w-full rounded-md object-contain"
                                     />
-                                ) : (
-                                    <>
-                                        <ImagePlus
-                                            size={32}
-                                            className="mb-3 text-[#c9a96e]"
-                                        />
 
-                                        <span className="text-sm text-gray-300">
-                                            Click to upload category image
-                                        </span>
+                                    <button
+                                        type="button"
+                                        onClick={removeImage}
+                                        className="absolute right-3 top-3 rounded-full bg-red-500 p-2 text-white transition hover:bg-red-600"
+                                    >
+                                        <X size={15} />
+                                    </button>
 
-                                        <span className="mt-2 text-xs text-gray-500">
-                                            PNG, JPG or JPEG
-                                        </span>
-                                    </>
-                                )}
+                                </div>
+                            ) : (
+                                <label className="flex min-h-[220px] cursor-pointer flex-col items-center justify-center rounded-md border-2 border-dashed border-[#555044] bg-[#101113] p-5 transition hover:border-[#c9a96e]">
 
-                                <input
-                                    type="file"
-                                    accept="image/png,image/jpeg,image/jpg"
-                                    onChange={handleImageChange}
-                                    className="hidden"
-                                />
-                            </label>
+                                    <ImagePlus
+                                        size={32}
+                                        className="mb-3 text-[#c9a96e]"
+                                    />
+
+                                    <span className="text-sm text-gray-300">
+                                        Click to upload category image
+                                    </span>
+
+                                    <span className="mt-2 text-xs text-gray-500">
+                                        PNG, JPG, JPEG or WEBP
+                                    </span>
+
+                                    <input
+                                        type="file"
+                                        accept="image/png,image/jpeg,image/jpg,image/webp"
+                                        onChange={handleImageChange}
+                                        className="hidden"
+                                    />
+
+                                </label>
+                            )}
+
                         </div>
 
                         {/* Image Guidelines */}
@@ -234,9 +256,10 @@ function AddCategory() {
 
                             <ul className="space-y-3 text-xs leading-5 text-gray-400">
                                 <li>• Use high-quality images.</li>
-                                <li>• Supported formats: PNG, JPG, JPEG.</li>
+                                <li>• Supported formats: PNG, JPG, JPEG, WEBP.</li>
                                 <li>• Use a clear category image.</li>
                                 <li>• Prefer square or landscape images.</li>
+                                <li>• Image upload is optional.</li>
                             </ul>
 
                         </div>

@@ -5,6 +5,9 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\CategoryController;
+use App\Http\Controllers\Api\BrandController;
+use App\Http\Controllers\Api\SubcategoryController;
+use App\Http\Controllers\Api\SubcategoryGroupController;
 
 // PUBLIC AUTH ROUTES
 Route::post('/register', [AuthController::class, 'register']);
@@ -33,6 +36,55 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::get('/user', [AuthController::class, 'profile']);
     Route::post('/logout', [AuthController::class, 'logout']);
+
+    // Brand Routes
+Route::middleware('permission:manage-brands')->group(function () {
+    Route::get('/brands', [BrandController::class, 'index']);
+    Route::post('/brands', [BrandController::class, 'store']);
+    Route::get('/brands/{id}', [BrandController::class, 'show']);
+    Route::put('/brands/{id}', [BrandController::class, 'update']);
+    Route::delete('/brands/{id}', [BrandController::class, 'destroy']);
+});
+
+// Subcategory Management
+Route::middleware('permission:view-categories')->group(function () {
+    Route::get('/subcategories', [SubcategoryController::class, 'index']);
+    Route::get('/subcategories/{id}', [SubcategoryController::class, 'show']);
+});
+
+Route::middleware('permission:create-categories')->group(function () {
+    Route::post('/subcategories', [SubcategoryController::class, 'store']);
+});
+
+Route::middleware('permission:edit-categories')->group(function () {
+    Route::put('/subcategories/{id}', [SubcategoryController::class, 'update']);
+});
+
+Route::middleware('permission:delete-categories')->group(function () {
+    Route::delete('/subcategories/{id}', [SubcategoryController::class, 'destroy']);
+});
+
+    // SUBCATEGORY GROUP MANAGEMENT
+
+    Route::middleware('permission:view-categories')->group(function () {
+        Route::get('/subcategory-groups', [SubcategoryGroupController::class, 'index']);
+        Route::get('/subcategory-groups/{id}', [SubcategoryGroupController::class, 'show']);
+    });
+
+    Route::middleware('permission:create-categories')->post(
+        '/subcategory-groups',
+        [SubcategoryGroupController::class, 'store']
+    );
+
+    Route::middleware('permission:edit-categories')->put(
+        '/subcategory-groups/{id}',
+        [SubcategoryGroupController::class, 'update']
+    );
+
+    Route::middleware('permission:delete-categories')->delete(
+        '/subcategory-groups/{id}',
+        [SubcategoryGroupController::class, 'destroy']
+    );
 
     // PRODUCT MANAGEMENT
     Route::middleware('permission:create-products')->post(

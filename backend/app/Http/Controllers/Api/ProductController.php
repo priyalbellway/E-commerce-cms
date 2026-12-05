@@ -2,12 +2,13 @@
 
 namespace App\Http\Controllers\Api;
 
-
-
 use App\Http\Controllers\Controller;
 use App\Models\Product;
+use App\Models\Subcategory;
+use App\Models\SubcategoryGroup;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 
 class ProductController extends Controller
 {
@@ -24,10 +25,56 @@ class ProductController extends Controller
         return $product;
     }
 
+    // Validate Category → Group → Subcategory hierarchy
+    private function validateProductRelations($data)
+    {
+        $group = SubcategoryGroup::where(
+            'id',
+            $data['subcategory_group_id']
+        )
+            ->where('category_id', $data['category_id'])
+            ->exists();
+
+        if (!$group) {
+            throw ValidationException::withMessages([
+                'subcategory_group_id' =>
+                    'Selected group does not belong to the selected category.'
+            ]);
+        }
+
+        $subcategory = Subcategory::where(
+            'id',
+            $data['subcategory_id']
+        )
+            ->where(
+                'subcategory_group_id',
+                $data['subcategory_group_id']
+            )
+            ->exists();
+
+        if (!$subcategory) {
+            throw ValidationException::withMessages([
+                'subcategory_id' =>
+                    'Selected subcategory does not belong to the selected group.'
+            ]);
+        }
+    }
+
+    // Common relationships
+    private function productRelations()
+    {
+        return [
+            'brand:id,name,slug',
+            'category',
+            'subcategoryGroup',
+            'subcategory'
+        ];
+    }
+
     // 1. Get all products
     public function index()
     {
-        $products = Product::with('category')
+        $products = Product::with($this->productRelations())
             ->latest()
             ->get();
 
@@ -45,7 +92,7 @@ class ProductController extends Controller
     // 2. Get single product
     public function show($id)
     {
-        $product = Product::with('category')
+        $product = Product::with($this->productRelations())
             ->findOrFail($id);
 
         $this->addImageUrl($product);
@@ -61,7 +108,11 @@ class ProductController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
+            'brand_id' => 'required|exists:brands,id',
             'category_id' => 'required|exists:categories,id',
+            'subcategory_group_id' => 'required|exists:subcategory_groups,id',
+            'subcategory_id' => 'required|exists:subcategories,id',
+
             'name' => 'required|string|max:255',
             'description' => 'nullable|string',
             'price' => 'required|numeric|min:0',
@@ -70,6 +121,9 @@ class ProductController extends Controller
             'status' => 'sometimes|boolean',
         ]);
 
+        // Brand is independent; validate only the category hierarchy
+        $this->validateProductRelations($validated);
+
         if ($request->hasFile('image')) {
             $validated['image'] = $request->file('image')
                 ->store('products', 'public');
@@ -77,7 +131,7 @@ class ProductController extends Controller
 
         $product = Product::create($validated);
 
-        $product->load('category');
+        $product->load($this->productRelations());
 
         $this->addImageUrl($product);
 
@@ -94,7 +148,11 @@ class ProductController extends Controller
         $product = Product::findOrFail($id);
 
         $validated = $request->validate([
+            'brand_id' => 'sometimes|required|exists:brands,id',
             'category_id' => 'sometimes|required|exists:categories,id',
+            'subcategory_group_id' => 'sometimes|required|exists:subcategory_groups,id',
+            'subcategory_id' => 'sometimes|required|exists:subcategories,id',
+
             'name' => 'sometimes|required|string|max:255',
             'description' => 'sometimes|nullable|string',
             'price' => 'sometimes|required|numeric|min:0',
@@ -102,6 +160,28 @@ class ProductController extends Controller
             'image' => 'sometimes|nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
             'status' => 'sometimes|boolean',
         ]);
+
+        // If taxonomy is changed, all three selections must be supplied.
+        $taxonomyFields = [
+            'category_id',
+            'subcategory_group_id',
+            'subcategory_id'
+        ];
+
+        $taxonomyChanged = collect($taxonomyFields)
+            ->contains(fn ($field) => array_key_exists($field, $validated));
+
+        if ($taxonomyChanged) {
+            foreach ($taxonomyFields as $field) {
+                if (!isset($validated[$field])) {
+                    throw ValidationException::withMessages([
+                        $field => 'Category, Subcategory Group and Subcategory must all be selected.'
+                    ]);
+                }
+            }
+
+            $this->validateProductRelations($validated);
+        }
 
         $oldImage = $product->image;
         $newImage = null;
@@ -116,7 +196,6 @@ class ProductController extends Controller
         try {
             $product->update($validated);
 
-            // Delete previous image after successful update
             if ($newImage && $oldImage) {
                 Storage::disk('public')->delete($oldImage);
             }
@@ -128,7 +207,7 @@ class ProductController extends Controller
             throw $e;
         }
 
-        $product->refresh()->load('category');
+        $product->refresh()->load($this->productRelations());
 
         $this->addImageUrl($product);
 
@@ -158,5 +237,3 @@ class ProductController extends Controller
         ], 200);
     }
 }
-
-

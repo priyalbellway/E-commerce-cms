@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { ShoppingBag, SlidersHorizontal } from "lucide-react";
 
 import Navbar from "../components/Navbar";
@@ -8,6 +8,12 @@ import { getProducts } from "../../../services/productService";
 
     
 function Products() {
+    const [searchParams] = useSearchParams();
+
+const categoryId = searchParams.get("category_id");
+const groupId = searchParams.get("subcategory_group_id");
+const subcategoryId = searchParams.get("subcategory_id");
+const searchQuery = searchParams.get("search");
     const [products, setProducts] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -76,22 +82,63 @@ function Products() {
         fetchProducts();
     }, []);
 
-    // Sort products
-    const sortedProducts = [...products].sort((a, b) => {
-        if (sortBy === "price-low") {
-            return Number(a.price) - Number(b.price);
-        }
+     // Filter products based on Navbar selection
+const filteredProducts = products.filter((product) => {
 
-        if (sortBy === "price-high") {
-            return Number(b.price) - Number(a.price);
-        }
+    // Main Category filter
+    if (
+        categoryId &&
+        Number(product.category_id) !== Number(categoryId)
+    ) {
+        return false;
+    }
 
-        if (sortBy === "name") {
-            return (a.name || "").localeCompare(b.name || "");
-        }
+    // Subcategory Group filter
+    if (
+        groupId &&
+        Number(product.subcategory_group_id) !== Number(groupId)
+    ) {
+        return false;
+    }
 
-        return 0;
-    });
+    // Subcategory filter
+    if (
+        subcategoryId &&
+        Number(product.subcategory_id) !== Number(subcategoryId)
+    ) {
+        return false;
+    }
+
+    // Search filter
+    if (searchQuery) {
+        const productName = (product.name || "").toLowerCase();
+        const query = searchQuery.toLowerCase();
+
+        if (!productName.includes(query)) {
+            return false;
+        }
+    }
+
+    return true;
+});
+
+// Sort filtered products
+const sortedProducts = [...filteredProducts].sort((a, b) => {
+
+    if (sortBy === "price-low") {
+        return Number(a.price) - Number(b.price);
+    }
+
+    if (sortBy === "price-high") {
+        return Number(b.price) - Number(a.price);
+    }
+
+    if (sortBy === "name") {
+        return (a.name || "").localeCompare(b.name || "");
+    }
+
+    return 0;
+});
 
     return (
         <div className="min-h-screen bg-[#101113] font-sans text-[#f4f1e9]">
@@ -133,7 +180,7 @@ function Products() {
                     <p className="text-xs text-[#898982]">
                         Showing{" "}
                         <span className="text-[#f4f1e9]">
-                            {products.length}
+                            {sortedProducts.length}
                         </span>{" "}
                         Products
                     </p>
