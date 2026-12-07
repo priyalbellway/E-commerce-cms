@@ -9,12 +9,17 @@ use App\Models\SubcategoryGroup;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use App\Models\ProductVariant;
+use App\Models\ProductImage;
+use Illuminate\Support\Facades\DB;
 
 class ProductController extends Controller
 {
-    // Helper: Generate public image URL
+    
+    // Helper: Generate public image URLs
     private function addImageUrl($product)
     {
+        // Legacy single product image
         $product->setAttribute(
             'image_url',
             $product->image
@@ -22,8 +27,33 @@ class ProductController extends Controller
                 : null
         );
 
+        // Common product images
+        if ($product->relationLoaded('images')) {
+            $product->images->each(function ($image) {
+                $image->setAttribute(
+                    'image_url',
+                    asset('storage/' . $image->image)
+                );
+            });
+        }
+
+        // Variant-specific images
+        if ($product->relationLoaded('variants')) {
+            $product->variants->each(function ($variant) {
+                if ($variant->relationLoaded('images')) {
+                    $variant->images->each(function ($image) {
+                        $image->setAttribute(
+                            'image_url',
+                            asset('storage/' . $image->image)
+                        );
+                    });
+                }
+            });
+        }
+
         return $product;
     }
+
 
     // Validate Category → Group → Subcategory hierarchy
     private function validateProductRelations($data)
@@ -60,6 +90,7 @@ class ProductController extends Controller
         }
     }
 
+      
     // Common relationships
     private function productRelations()
     {
@@ -67,11 +98,15 @@ class ProductController extends Controller
             'brand:id,name,slug',
             'category',
             'subcategoryGroup',
-            'subcategory'
+            'subcategory',
+            'images',
+            'variants.images',
         ];
     }
 
-    // 1. Get all products
+
+      
+    // 1. Get all products with images and variants
     public function index()
     {
         $products = Product::with($this->productRelations())
@@ -89,7 +124,7 @@ class ProductController extends Controller
         ], 200);
     }
 
-    // 2. Get single product
+    // 2. Get single product with images and variants
     public function show($id)
     {
         $product = Product::with($this->productRelations())
@@ -104,55 +139,148 @@ class ProductController extends Controller
         ], 200);
     }
 
-    // 3. Create product
-    public function store(Request $request)
-    {
-        $validated = $request->validate([
-    'brand_id' => 'required|exists:brands,id',
-    'category_id' => 'required|exists:categories,id',
-    'subcategory_group_id' => 'required|exists:subcategory_groups,id',
-    'subcategory_id' => 'required|exists:subcategories,id',
 
-    'name' => 'required|string|max:255',
-    'description' => 'nullable|string',
+    
 
-    'mrp' => 'required|numeric|min:0',
-    'discount' => 'required|numeric|min:0|max:100',
-    'price' => 'required|numeric|min:0',
+// 3. Create product with multiple images and optional variants
+public function store(Request $request)
+{
+    $validated = $request->validate([
+        'brand_id' => 'required|exists:brands,id',
+        'category_id' => 'required|exists:categories,id',
+        'subcategory_group_id' => 'required|exists:subcategory_groups,id',
+        'subcategory_id' => 'required|exists:subcategories,id',
 
-    'stock' => 'required|integer|min:0',
-    'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
-    'status' => 'sometimes|boolean',
-]);
+        'name' => 'required|string|max:255',
+        'description' => 'nullable|string',
 
-          $validated['price'] = round(
-    $validated['mrp'] -
-    ($validated['mrp'] * $validated['discount'] / 100),
-    2
-);
+        'mrp' => 'required|numeric|min:0',
+        'discount' => 'required|numeric|min:0|max:100',
+        'stock' => 'required|integer|min:0',
 
-        // Brand is independent; validate only the category hierarchy
-        $this->validateProductRelations($validated);
+        'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
+        'images' => 'sometimes|array',
+        'images.*' => 'image|mimes:jpg,jpeg,png,webp|max:2048',
 
-        if ($request->hasFile('image')) {
-            $validated['image'] = $request->file('image')
-                ->store('products', 'public');
+        'status' => 'sometimes|boolean',
+
+        'variants' => 'sometimes|array',
+        'variants.*.sku' => 'required|string|max:255|distinct|unique:product_variants,sku',
+        'variants.*.color' => 'nullable|string|max:100',
+        'variants.*.design' => 'nullable|string|max:100',
+        'variants.*.mrp' => 'required|numeric|min:0',
+        'variants.*.discount' => 'required|numeric|min:0|max:100',
+        'variants.*.stock' => 'required|integer|min:0',
+        'variants.*.status' => 'sometimes|boolean',
+
+        'variants.*.images' => 'sometimes|array',
+        'variants.*.images.*' => 'image|mimes:jpg,jpeg,png,webp|max:2048',
+    ]);
+
+    $validated['price'] = round(
+        $validated['mrp'] -
+        ($validated['mrp'] * $validated['discount'] / 100),
+        2
+    );
+
+    $this->validateProductRelations($validated);
+
+    $uploadedFiles = [];
+
+    try {
+        $product = DB::transaction(function () use (
+            $request,
+            $validated,
+            &$uploadedFiles
+        ) {
+            // Create parent product
+            $productData = collect($validated)->except([
+                'images',
+                'variants'
+            ])->toArray();
+
+            if ($request->hasFile('image')) {
+                $productData['image'] = $request->file('image')
+                    ->store('products', 'public');
+
+                $uploadedFiles[] = $productData['image'];
+            }
+
+            $product = Product::create($productData);
+
+            // Save common product images
+            if ($request->hasFile('images')) {
+                foreach ($request->file('images') as $index => $file) {
+                    $path = $file->store('products', 'public');
+                    $uploadedFiles[] = $path;
+
+                    $product->images()->create([
+                        'image' => $path,
+                        'is_primary' => $index === 0,
+                        'sort_order' => $index,
+                    ]);
+                }
+            }
+
+            // Save optional variants
+            foreach ($validated['variants'] ?? [] as $index => $variantData) {
+                $variant = $product->variants()->create([
+                    'sku' => $variantData['sku'],
+                    'color' => $variantData['color'] ?? null,
+                    'design' => $variantData['design'] ?? null,
+                    'mrp' => $variantData['mrp'],
+                    'discount' => $variantData['discount'],
+                    'price' => round(
+                        $variantData['mrp'] -
+                        ($variantData['mrp'] * $variantData['discount'] / 100),
+                        2
+                    ),
+                    'stock' => $variantData['stock'],
+                    'status' => $variantData['status'] ?? true,
+                ]);
+
+                // Save variant-specific images
+                foreach ($variantData['images'] ?? [] as $imageIndex => $file) {
+                    $path = $file->store('products', 'public');
+                    $uploadedFiles[] = $path;
+
+                    $variant->images()->create([
+                        'product_id' => $product->id,
+                        'image' => $path,
+                        'is_primary' => $imageIndex === 0,
+                        'sort_order' => $imageIndex,
+                    ]);
+                }
+            }
+
+            return $product;
+        });
+    } catch (\Throwable $e) {
+        foreach ($uploadedFiles as $path) {
+            Storage::disk('public')->delete($path);
         }
 
-        $product = Product::create($validated);
-
-        $product->load($this->productRelations());
-
-        $this->addImageUrl($product);
-
-        return response()->json([
-            'status' => true,
-            'message' => 'Product created successfully',
-            'data' => $product
-        ], 201);
+        throw $e;
     }
 
-    // 4. Update product
+    $product->load([
+        ...$this->productRelations(),
+        'variants.images',
+        'images'
+    ]);
+
+    $this->addImageUrl($product);
+
+    return response()->json([
+        'status' => true,
+        'message' => 'Product created successfully',
+        'data' => $product
+    ], 201);
+}
+
+
+     
+    // 4. Update product with images and variants
     public function update(Request $request, $id)
     {
         $product = Product::findOrFail($id);
@@ -165,29 +293,40 @@ class ProductController extends Controller
 
             'name' => 'sometimes|required|string|max:255',
             'description' => 'sometimes|nullable|string',
-            'price' => 'sometimes|required|numeric|min:0',
-            'stock' => 'sometimes|required|integer|min:0',
-            'image' => 'sometimes|nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
-            'status' => 'sometimes|boolean',
+
             'mrp' => 'sometimes|required|numeric|min:0',
             'discount' => 'sometimes|required|numeric|min:0|max:100',
-            'price' => 'sometimes|required|numeric|min:0',
+            'stock' => 'sometimes|required|integer|min:0',
+            'status' => 'sometimes|boolean',
+
+            'image' => 'sometimes|nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
+
+            'images' => 'sometimes|array',
+            'images.*' => 'image|mimes:jpg,jpeg,png,webp|max:2048',
+
+            'variants' => 'sometimes|array',
+            'variants.*.id' => 'sometimes|integer',
+            'variants.*.sku' => 'required|string|max:255|distinct',
+            'variants.*.color' => 'nullable|string|max:100',
+            'variants.*.design' => 'nullable|string|max:100',
+            'variants.*.mrp' => 'required|numeric|min:0',
+            'variants.*.discount' => 'required|numeric|min:0|max:100',
+            'variants.*.stock' => 'required|integer|min:0',
+            'variants.*.status' => 'sometimes|boolean',
+            'variants.*.images' => 'sometimes|array',
+            'variants.*.images.*' => 'image|mimes:jpg,jpeg,png,webp|max:2048',
+
+            'delete_variant_ids' => 'sometimes|array',
+            'delete_variant_ids.*' => 'integer',
+
+            'delete_variant_image_ids' => 'sometimes|array',
+            'delete_variant_image_ids.*' => 'integer',
+
+            'delete_image_ids' => 'sometimes|array',
+            'delete_image_ids.*' => 'integer',
         ]);
 
-        $mrp = $validated['mrp'] ?? $product->mrp;
-$discount = $validated['discount'] ?? $product->discount;
-
-if (
-    array_key_exists('mrp', $validated) ||
-    array_key_exists('discount', $validated)
-) {
-    $validated['price'] = round(
-        $mrp - ($mrp * $discount / 100),
-        2
-    );
-}
-
-        // If taxonomy is changed, all three selections must be supplied.
+        // Validate category hierarchy if changed
         $taxonomyFields = [
             'category_id',
             'subcategory_group_id',
@@ -209,28 +348,197 @@ if (
             $this->validateProductRelations($validated);
         }
 
-        $oldImage = $product->image;
-        $newImage = null;
+        // Calculate parent product selling price
+        if (
+            array_key_exists('mrp', $validated) ||
+            array_key_exists('discount', $validated)
+        ) {
+            $mrp = $validated['mrp'] ?? $product->mrp;
+            $discount = $validated['discount'] ?? $product->discount;
 
-        if ($request->hasFile('image')) {
-            $newImage = $request->file('image')
-                ->store('products', 'public');
-
-            $validated['image'] = $newImage;
+            $validated['price'] = round(
+                $mrp - ($mrp * $discount / 100),
+                2
+            );
         }
 
-        try {
-            $product->update($validated);
+        // Data that belongs only to images and variants
+        $imageFiles = $request->file('images', []);
+        $variantDataList = $validated['variants'] ?? [];
+        $deleteVariantImageIds = $validated['delete_variant_image_ids'] ?? [];
+        $deleteVariantIds = $validated['delete_variant_ids'] ?? [];
+        $deleteImageIds = $validated['delete_image_ids'] ?? [];
 
-            if ($newImage && $oldImage) {
-                Storage::disk('public')->delete($oldImage);
-            }
+        unset(
+            $validated['images'],
+            $validated['variants'],
+            $validated['delete_variant_ids'],
+            $validated['delete_image_ids'],
+            $validated['delete_variant_image_ids']
+        );
+
+        $uploadedFiles = [];
+        $filesToDelete = [];
+        $newLegacyImage = null;
+
+        try {
+            DB::transaction(function () use (
+                $request,
+                $product,
+                $validated,
+                $imageFiles,
+                $variantDataList,
+                $deleteVariantIds,
+                $deleteVariantImageIds,
+                $deleteImageIds,
+                &$uploadedFiles,
+                &$filesToDelete,
+                &$newLegacyImage
+            ) {
+                // Update parent product details
+                if ($request->hasFile('image')) {
+                    $newLegacyImage = $request->file('image')
+                        ->store('products', 'public');
+
+                    $uploadedFiles[] = $newLegacyImage;
+
+                    if ($product->image) {
+                        $filesToDelete[] = $product->image;
+                    }
+
+                    $validated['image'] = $newLegacyImage;
+                }
+
+                $product->update($validated);
+
+                // Delete selected common or variant images
+                foreach ($deleteImageIds as $imageId) {
+                    $image = $product->images()
+                        ->findOrFail($imageId);
+
+                    $filesToDelete[] = $image->image;
+                    $image->delete();
+                }
+
+                // Delete selected variants and their images
+                foreach ($deleteVariantIds as $variantId) {
+                    $variant = $product->variants()
+                        ->findOrFail($variantId);
+
+                    foreach ($variant->images as $image) {
+                        $filesToDelete[] = $image->image;
+                    }
+
+                    $variant->delete();
+                }
+
+                // Delete selected individual variant images
+foreach ($deleteVariantImageIds as $imageId) {
+    $image = ProductImage::where('product_id', $product->id)
+        ->whereNotNull('product_variant_id')
+        ->findOrFail($imageId);
+
+    $filesToDelete[] = $image->image;
+    $image->delete();
+}
+
+                // Add new common product images
+                foreach ($imageFiles as $file) {
+                    $path = $file->store('products', 'public');
+                    $uploadedFiles[] = $path;
+
+                    $hasPrimary = $product->images()
+                        ->whereNull('product_variant_id')
+                        ->where('is_primary', true)
+                        ->exists();
+
+                    $product->images()->create([
+                        'image' => $path,
+                        'is_primary' => !$hasPrimary,
+                        'sort_order' => $product->images()->count(),
+                    ]);
+                }
+
+                // Add or update variants
+                foreach ($variantDataList as $variantData) {
+                    $variantId = $variantData['id'] ?? null;
+
+                    if ($variantId) {
+                        $variant = $product->variants()
+                            ->findOrFail($variantId);
+                    } else {
+                        $variant = null;
+                    }
+
+                    // Ensure SKU is unique, except for this variant
+                    $skuExists = ProductVariant::where(
+                        'sku',
+                        $variantData['sku']
+                    )
+                        ->when($variant, function ($query) use ($variant) {
+                            $query->where('id', '!=', $variant->id);
+                        })
+                        ->exists();
+
+                    if ($skuExists) {
+                        throw ValidationException::withMessages([
+                            'variants' => 'SKU ' . $variantData['sku'] . ' already exists.'
+                        ]);
+                    }
+
+                    $variantFields = [
+                        'sku' => $variantData['sku'],
+                        'color' => $variantData['color'] ?? null,
+                        'design' => $variantData['design'] ?? null,
+                        'mrp' => $variantData['mrp'],
+                        'discount' => $variantData['discount'],
+                        'price' => round(
+                            $variantData['mrp'] -
+                            ($variantData['mrp'] * $variantData['discount'] / 100),
+                            2
+                        ),
+                        'stock' => $variantData['stock'],
+                        'status' => $variantData['status'] ?? true,
+                    ];
+
+                    if ($variant) {
+                        $variant->update($variantFields);
+                    } else {
+                        $variant = $product->variants()
+                            ->create($variantFields);
+                    }
+
+                    // Add new images to this variant
+                    foreach ($variantData['images'] ?? [] as $file) {
+                        $path = $file->store('products', 'public');
+                        $uploadedFiles[] = $path;
+
+                        $hasPrimary = $variant->images()
+                            ->where('is_primary', true)
+                            ->exists();
+
+                        $variant->images()->create([
+                            'product_id' => $product->id,
+                            'image' => $path,
+                            'is_primary' => !$hasPrimary,
+                            'sort_order' => $variant->images()->count(),
+                        ]);
+                    }
+                }
+            });
+
         } catch (\Throwable $e) {
-            if ($newImage) {
-                Storage::disk('public')->delete($newImage);
+            // Remove newly uploaded files if database update fails
+            foreach ($uploadedFiles as $path) {
+                Storage::disk('public')->delete($path);
             }
 
             throw $e;
+        }
+
+        // Delete old files only after successful database update
+        foreach (array_unique($filesToDelete) as $path) {
+            Storage::disk('public')->delete($path);
         }
 
         $product->refresh()->load($this->productRelations());
@@ -243,23 +551,51 @@ if (
             'data' => $product
         ], 200);
     }
+     
 
-    // 5. Delete product
+
+    
+    // 5. Delete product and all related images
     public function destroy($id)
     {
-        $product = Product::findOrFail($id);
+        $product = Product::with([
+            'images',
+            'variants.images'
+        ])->findOrFail($id);
 
-        $image = $product->image;
+        $filesToDelete = [];
 
-        $product->delete();
+        // Collect legacy product image
+        if ($product->image) {
+            $filesToDelete[] = $product->image;
+        }
 
-        if ($image) {
-            Storage::disk('public')->delete($image);
+        // Collect common product images
+        foreach ($product->images as $image) {
+            $filesToDelete[] = $image->image;
+        }
+
+        // Collect variant-specific images
+        foreach ($product->variants as $variant) {
+            foreach ($variant->images as $image) {
+                $filesToDelete[] = $image->image;
+            }
+        }
+
+        // Delete database records
+        DB::transaction(function () use ($product) {
+            $product->delete();
+        });
+
+        // Delete physical image files after successful deletion
+        foreach (array_unique($filesToDelete) as $path) {
+            Storage::disk('public')->delete($path);
         }
 
         return response()->json([
             'status' => true,
-            'message' => 'Product deleted successfully'
+            'message' => 'Product and all related images deleted successfully'
         ], 200);
     }
+
 }

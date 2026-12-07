@@ -57,8 +57,20 @@ function EditProduct() {
     image: null,
 });
 
-    const [preview, setPreview] = useState("");
-    const [existingImage, setExistingImage] = useState("");
+     // Existing common product images from database
+const [existingImages, setExistingImages] = useState([]);
+
+// Newly selected common images
+const [commonImages, setCommonImages] = useState([]);
+const [commonImagePreviews, setCommonImagePreviews] = useState([]);
+
+// Existing and newly added product variants
+
+// Track existing records that admin wants to delete
+const [deletedVariantImageIds, setDeletedVariantImageIds] = useState([]);
+const [deletedImageIds, setDeletedImageIds] = useState([]);
+const [deletedVariantIds, setDeletedVariantIds] = useState([]);
+const [variants, setVariants] = useState([]);
 
     // Filter groups according to selected category
     const filteredGroups = useMemo(() => {
@@ -134,8 +146,30 @@ function EditProduct() {
                     image: null,
                 });
 
-                setExistingImage(product.image_url || "");
-                setPreview(product.image_url || "");
+                  // Load existing common product images
+setExistingImages(product.images || []);
+
+// Load existing product variants and their images
+setVariants(
+    (product.variants || []).map((variant) => ({
+        id: variant.id,
+        sku: variant.sku || "",
+        color: variant.color || "",
+        design: variant.design || "",
+        mrp: variant.mrp ?? "",
+        discount: variant.discount ?? "0",
+        price: variant.price ?? "",
+        stock: variant.stock ?? "0",
+        status: String(Number(variant.status ?? 1)),
+
+        // Images already saved in the database
+        existingImages: variant.images || [],
+
+        // Newly selected images
+        images: [],
+        imagePreviews: [],
+    }))
+);
 
             } catch (err) {
                 console.error("Fetch product error:", err);
@@ -150,14 +184,7 @@ function EditProduct() {
         fetchData();
     }, [id]);
 
-    // Clean up temporary image preview
-    useEffect(() => {
-        return () => {
-            if (preview?.startsWith("blob:")) {
-                URL.revokeObjectURL(preview);
-            }
-        };
-    }, [preview]);
+    
 
     // Handle input and cascading dropdown changes
     const handleChange = (e) => {
@@ -208,93 +235,248 @@ function EditProduct() {
     });
 };
 
-    // Handle image selection
-    const handleImageChange = (e) => {
-        const file = e.target.files?.[0];
+   
 
-        if (!file) return;
+    // Handle selection of new common product images
+const handleCommonImagesChange = (e) => {
+    const files = Array.from(e.target.files);
 
-        setFormData((prev) => ({
-            ...prev,
-            image: file,
-        }));
+    setCommonImages((prev) => [...prev, ...files]);
 
-        setPreview(URL.createObjectURL(file));
-    };
+    const previews = files.map((file) => URL.createObjectURL(file));
 
-    // Remove newly selected image and restore existing image
-    const removeSelectedImage = () => {
-        setFormData((prev) => ({
-            ...prev,
-            image: null,
-        }));
+    setCommonImagePreviews((prev) => [...prev, ...previews]);
 
-        setPreview(existingImage);
+    e.target.value = "";
+};
 
-        const fileInput = document.getElementById("product-image");
-        if (fileInput) fileInput.value = "";
-    };
+// Remove a newly selected common image
+const removeCommonImage = (index) => {
+    URL.revokeObjectURL(commonImagePreviews[index]);
 
-    // Update product
-    const handleSubmit = async (e) => {
-        e.preventDefault();
+    setCommonImages((prev) => prev.filter((_, i) => i !== index));
 
-        setSaving(true);
-        setError("");
+    setCommonImagePreviews((prev) =>
+        prev.filter((_, i) => i !== index)
+    );
+};
 
-        try {
-            const data = new FormData();
+const removeExistingImage = (imageId) => {
+    setExistingImages((prev) =>
+        prev.filter((image) => image.id !== imageId)
+    );
 
-            data.append("name", formData.name);
-            data.append("description", formData.description);
-            data.append("mrp", formData.mrp);
-            data.append("discount", formData.discount || 0);
-            data.append("price", formData.price);
-            data.append("stock", formData.stock);
+    setDeletedImageIds((prev) => [...prev, imageId]);
+};
 
-            data.append("brand_id", formData.brand_id);
-            data.append("category_id", formData.category_id);
+     // Add a new product variant
+const addVariant = () => {
+    setVariants((prev) => [
+        ...prev,
+        {
+            id: null,
+            sku: "",
+            color: "",
+            design: "",
+            mrp: "",
+            discount: "0",
+            price: "",
+            stock: "0",
+            status: "1",
+            existingImages: [],
+            images: [],
+            imagePreviews: [],
+        },
+    ]);
+};
+
+    const removeVariant = (index) => {
+    const variant = variants[index];
+
+    // Track only variants that already exist in the database
+    if (variant.id) {
+        setDeletedVariantIds((prev) => [...prev, variant.id]);
+    }
+
+    setVariants((prev) => prev.filter((_, i) => i !== index));
+};
+
+// Update a variant field
+const handleVariantChange = (index, field, value) => {
+    setVariants((prev) =>
+        prev.map((variant, i) =>
+            i === index
+                ? { ...variant, [field]: value }
+                : variant
+        )
+    );
+};
+
+// Select new images for a variant
+const handleVariantImagesChange = (index, e) => {
+    const files = Array.from(e.target.files);
+
+    const previews = files.map((file) => URL.createObjectURL(file));
+
+    setVariants((prev) =>
+        prev.map((variant, i) =>
+            i === index
+                ? {
+                      ...variant,
+                      images: [...variant.images, ...files],
+                      imagePreviews: [...variant.imagePreviews, ...previews],
+                  }
+                : variant
+        )
+    );
+
+    e.target.value = "";
+};
+
+const removeExistingVariantImage = (variantIndex, imageId) => {
+    setVariants((prev) =>
+        prev.map((variant, index) =>
+            index === variantIndex
+                ? {
+                      ...variant,
+                      existingImages: variant.existingImages.filter(
+                          (image) => image.id !== imageId
+                      ),
+                  }
+                : variant
+        )
+    );
+
+    setDeletedVariantImageIds((prev) => [...prev, imageId]);
+};
+
+// Remove a newly selected variant image
+const removeVariantImage = (variantIndex, imageIndex) => {
+    setVariants((prev) =>
+        prev.map((variant, i) => {
+            if (i !== variantIndex) return variant;
+
+            URL.revokeObjectURL(variant.imagePreviews[imageIndex]);
+
+            return {
+                ...variant,
+                images: variant.images.filter((_, j) => j !== imageIndex),
+                imagePreviews: variant.imagePreviews.filter(
+                    (_, j) => j !== imageIndex
+                ),
+            };
+        })
+    );
+};
+
+    
+
+      // Update product
+const handleSubmit = async (e) => {
+    e.preventDefault();
+
+    setSaving(true);
+    setError("");
+
+    try {
+        const data = new FormData();
+
+        // Product information
+        data.append("name", formData.name);
+        data.append("description", formData.description);
+        data.append("mrp", formData.mrp);
+        data.append("discount", formData.discount || 0);
+        data.append("price", formData.price);
+        data.append("stock", formData.stock);
+
+        // Product classification
+        data.append("brand_id", formData.brand_id);
+        data.append("category_id", formData.category_id);
+        data.append(
+            "subcategory_group_id",
+            formData.subcategory_group_id
+        );
+        data.append("subcategory_id", formData.subcategory_id);
+        data.append("status", formData.status);
+
+        // New common product images
+        commonImages.forEach((file, index) => {
+            data.append(`images[${index}]`, file);
+        });
+
+        // Existing variant images to delete
+deletedVariantImageIds.forEach((imageId, index) => {
+    data.append(
+        `delete_variant_image_ids[${index}]`,
+        imageId
+    );
+});
+
+        // Existing common images to delete
+        deletedImageIds.forEach((imageId, index) => {
+            data.append(`delete_image_ids[${index}]`, imageId);
+        });
+
+        // Existing variants to delete
+        deletedVariantIds.forEach((variantId, index) => {
+            data.append(`delete_variant_ids[${index}]`, variantId);
+        });
+
+        // Product variants
+        variants.forEach((variant, index) => {
+            if (variant.id) {
+                data.append(`variants[${index}][id]`, variant.id);
+            }
+
+            data.append(`variants[${index}][sku]`, variant.sku.trim());
+            data.append(`variants[${index}][color]`, variant.color);
+            data.append(`variants[${index}][design]`, variant.design);
+            data.append(`variants[${index}][mrp]`, variant.mrp);
             data.append(
-                "subcategory_group_id",
-                formData.subcategory_group_id
+                `variants[${index}][discount]`,
+                variant.discount || 0
             );
-            data.append("subcategory_id", formData.subcategory_id);
+            data.append(`variants[${index}][stock]`, variant.stock);
+            data.append(`variants[${index}][status]`, variant.status);
 
-            data.append("status", formData.status);
-
-            if (formData.image) {
-                data.append("image", formData.image);
-            }
-
-            // Laravel method spoofing for image upload
-            data.append("_method", "PUT");
-
-            await updateProduct(id, data);
-
-            alert("Product updated successfully!");
-            navigate("/admin/products");
-
-        } catch (err) {
-            console.error("Update product error:", err);
-
-            const validationErrors = err.response?.data?.errors;
-
-            if (validationErrors) {
-                setError(
-                    Object.values(validationErrors)
-                        .flat()
-                        .join(" ")
+            // New images for this variant
+            variant.images.forEach((file, imageIndex) => {
+                data.append(
+                    `variants[${index}][images][${imageIndex}]`,
+                    file
                 );
-            } else {
-                setError(
-                    err.response?.data?.message ||
-                    "Failed to update product."
-                );
-            }
-        } finally {
-            setSaving(false);
+            });
+        });
+
+        // Laravel method spoofing for multipart form data
+        data.append("_method", "PUT");
+
+        await updateProduct(id, data);
+
+        alert("Product updated successfully!");
+        navigate("/admin/products");
+
+    } catch (err) {
+        console.error("Update product error:", err);
+
+        const validationErrors = err.response?.data?.errors;
+
+        if (validationErrors) {
+            setError(
+                Object.values(validationErrors)
+                    .flat()
+                    .join(" ")
+            );
+        } else {
+            setError(
+                err.response?.data?.message ||
+                "Failed to update product."
+            );
         }
-    };
+    } finally {
+        setSaving(false);
+    }
+};
 
     if (loading) {
         return (
@@ -595,106 +777,387 @@ function EditProduct() {
 </div>
                 </section>
 
-                {/* Product Image */}
-                <section className="mb-7">
-                    <h2 className={sectionTitleClass}>
-                        Product Image
-                    </h2>
+                {/* Product Gallery */}
+<section className="mb-7">
+    <h2 className={sectionTitleClass}>
+        Product Gallery
+    </h2>
 
-                    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_220px]">
+    {/* Existing Images */}
+    {existingImages.length > 0 && (
+        <div className="mb-6">
+            <p className="mb-3 text-xs font-medium text-gray-400">
+                Existing Product Images
+            </p>
+
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                {existingImages.map((image) => (
+                    <div
+                        key={image.id}
+                        className="relative overflow-hidden rounded-md border border-[#353630] bg-[#101113]"
+                    >
+                        <img
+                            src={image.image_url}
+                            alt="Product"
+                            className="h-36 w-full object-contain p-2"
+                        />
+
+                        {image.is_primary && (
+                            <span className="absolute bottom-2 left-2 rounded bg-[#c9a96e] px-2 py-1 text-[10px] text-[#101113]">
+                                Primary
+                            </span>
+                        )}
+
+                        <button
+                            type="button"
+                            onClick={() => removeExistingImage(image.id)}
+                            className="absolute right-2 top-2 rounded-full bg-red-500 p-1 text-white hover:bg-red-600"
+                        >
+                            <X size={13} />
+                        </button>
+                    </div>
+                ))}
+            </div>
+        </div>
+    )}
+
+    {/* Upload New Images */}
+    <div>
+        <label className="mb-3 block text-xs font-medium text-gray-400">
+            Upload More Images
+        </label>
+
+        <label
+            htmlFor="product-images"
+            className="flex min-h-[150px] cursor-pointer flex-col items-center justify-center rounded-md border border-dashed border-[#555044] bg-[#101113] p-5 transition hover:border-[#c9a96e]"
+        >
+            <ImagePlus
+                size={28}
+                className="mb-3 text-[#c9a96e]"
+            />
+
+            <p className="text-sm text-gray-300">
+                Click to upload product images
+            </p>
+
+            <p className="mt-1 text-xs text-gray-500">
+                You can select multiple images
+            </p>
+        </label>
+
+        <input
+            id="product-images"
+            type="file"
+            accept="image/png,image/jpeg,image/jpg"
+            multiple
+            onChange={handleCommonImagesChange}
+            className="hidden"
+        />
+    </div>
+
+    {/* New Image Previews */}
+    {commonImagePreviews.length > 0 && (
+        <div className="mt-5">
+            <p className="mb-3 text-xs font-medium text-gray-400">
+                Newly Selected Images
+            </p>
+
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                {commonImagePreviews.map((preview, index) => (
+                    <div
+                        key={index}
+                        className="relative overflow-hidden rounded-md border border-[#353630] bg-[#101113]"
+                    >
+                        <img
+                            src={preview}
+                            alt={`New product ${index + 1}`}
+                            className="h-36 w-full object-contain p-2"
+                        />
+
+                        <button
+                            type="button"
+                            onClick={() => removeCommonImage(index)}
+                            className="absolute right-2 top-2 rounded-full bg-red-500 p-1 text-white hover:bg-red-600"
+                        >
+                            <X size={13} />
+                        </button>
+                    </div>
+                ))}
+            </div>
+        </div>
+    )}
+</section>
+
+
+{/* Product Variants */}
+<section className="mb-7">
+    <div className="mb-5 flex items-center justify-between border-b border-[#353630] pb-3">
+        <div>
+            <h2 className="text-sm font-semibold tracking-wide">
+                Product Variants
+            </h2>
+            <p className="mt-1 text-xs text-gray-500">
+                Manage product colours, designs, prices and stock.
+            </p>
+        </div>
+
+        <button
+            type="button"
+            onClick={addVariant}
+            className="rounded-md border border-[#c9a96e] px-4 py-2 text-xs font-medium text-[#c9a96e] transition hover:bg-[#c9a96e] hover:text-[#101113]"
+        >
+            + Add Variant
+        </button>
+    </div>
+
+    {variants.length === 0 ? (
+        <div className="rounded-md border border-dashed border-[#353630] p-8 text-center">
+            <Package
+                size={28}
+                className="mx-auto mb-3 text-gray-500"
+            />
+            <p className="text-sm text-gray-400">
+                No variants added yet.
+            </p>
+            <p className="mt-1 text-xs text-gray-600">
+                Click Add Variant to create a colour or design option.
+            </p>
+        </div>
+    ) : (
+        <div className="space-y-5">
+            {variants.map((variant, index) => (
+                <div
+                    key={variant.id || `new-${index}`}
+                    className="rounded-md border border-[#353630] bg-[#101113] p-4 sm:p-5"
+                >
+                    {/* Variant Header */}
+                    <div className="mb-5 flex items-center justify-between">
+                        <h3 className="text-sm font-semibold text-[#c9a96e]">
+                            Variant {index + 1}
+                            {variant.id && (
+                                <span className="ml-2 text-[10px] text-gray-500">
+                                    (Existing)
+                                </span>
+                            )}
+                        </h3>
+
+                        <button
+                            type="button"
+                            onClick={() => removeVariant(index)}
+                            className="text-xs text-red-400 transition hover:text-red-300"
+                        >
+                            <X size={14} className="mr-1 inline" />
+                            Remove Variant
+                        </button>
+                    </div>
+
+                    {/* Variant Details */}
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
 
                         <div>
-                            <label
-                                htmlFor="product-image"
-                                className="group relative flex min-h-[220px] cursor-pointer flex-col items-center justify-center overflow-hidden rounded-md border border-dashed border-[#555044] bg-[#101113] p-5 transition hover:border-[#c9a96e]"
-                            >
-                                {preview ? (
-                                    <img
-                                        src={preview}
-                                        alt="Product preview"
-                                        className="absolute inset-0 h-full w-full object-contain p-3"
-                                    />
-                                ) : (
-                                    <>
-                                        <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full border border-[#c9a96e]/20 bg-[#c9a96e]/10">
-                                            <ImagePlus
-                                                size={23}
-                                                className="text-[#c9a96e]"
-                                            />
-                                        </div>
-
-                                        <p className="text-sm font-medium text-gray-300">
-                                            Upload Product Image
-                                        </p>
-
-                                        <p className="mt-1 text-xs text-gray-500">
-                                            Click to browse your image
-                                        </p>
-
-                                        <span className="mt-4 rounded-md border border-[#555044] px-4 py-2 text-xs text-[#c9a96e] transition group-hover:border-[#c9a96e]">
-                                            <Upload size={13} className="mr-2 inline" />
-                                            Choose Image
-                                        </span>
-                                    </>
-                                )}
-                            </label>
-
+                            <label className={labelClass}>SKU *</label>
                             <input
-                                id="product-image"
-                                type="file"
-                                accept="image/png,image/jpeg,image/jpg"
-                                onChange={handleImageChange}
-                                className="hidden"
+                                type="text"
+                                value={variant.sku}
+                                onChange={(e) =>
+                                    handleVariantChange(index, "sku", e.target.value)
+                                }
+                                required
+                                placeholder="Enter SKU"
+                                className={inputClass}
                             />
-
-                            <p className="mt-2 text-[10px] text-gray-600">
-                                Supported formats: JPG, JPEG and PNG.
-                            </p>
                         </div>
 
-                        <div className="flex flex-col justify-center rounded-md border border-[#353630] bg-[#101113] p-4">
-
-                            <ImagePlus
-                                size={22}
-                                className="mb-3 text-[#c9a96e]"
+                        <div>
+                            <label className={labelClass}>Color</label>
+                            <input
+                                type="text"
+                                value={variant.color}
+                                onChange={(e) =>
+                                    handleVariantChange(index, "color", e.target.value)
+                                }
+                                placeholder="e.g. Black"
+                                className={inputClass}
                             />
+                        </div>
 
-                            <p className="text-xs font-medium text-gray-300">
-                                Image Guidelines
-                            </p>
+                        <div>
+                            <label className={labelClass}>Design</label>
+                            <input
+                                type="text"
+                                value={variant.design}
+                                onChange={(e) =>
+                                    handleVariantChange(index, "design", e.target.value)
+                                }
+                                placeholder="e.g. Classic"
+                                className={inputClass}
+                            />
+                        </div>
 
-                            <p className="mt-2 text-[11px] leading-5 text-gray-500">
-                                Use a clear, high-quality product image.
-                                Keep the product centered with a clean background.
-                            </p>
+                        <div>
+                            <label className={labelClass}>MRP (₹) *</label>
+                            <input
+                                type="number"
+                                value={variant.mrp}
+                                onChange={(e) =>
+                                    handleVariantChange(index, "mrp", e.target.value)
+                                }
+                                min="0"
+                                step="0.01"
+                                required
+                                className={inputClass}
+                            />
+                        </div>
 
-                            {preview && (
-                                <div className="mt-4 border-t border-[#353630] pt-3">
-                                    <p className="mb-2 break-all text-[10px] text-gray-400">
-                                        {formData.image
-                                            ? formData.image.name
-                                            : "Current product image"}
-                                    </p>
+                        <div>
+                            <label className={labelClass}>Discount (%)</label>
+                            <input
+                                type="number"
+                                value={variant.discount}
+                                onChange={(e) =>
+                                    handleVariantChange(index, "discount", e.target.value)
+                                }
+                                min="0"
+                                max="100"
+                                step="0.01"
+                                className={inputClass}
+                            />
+                        </div>
 
-                                    {formData.image && (
-                                        <button
-                                            type="button"
-                                            onClick={removeSelectedImage}
-                                            className="flex items-center gap-1 text-xs text-red-400 transition hover:text-red-300"
-                                        >
-                                            <X size={13} />
-                                            Remove Selected Image
-                                        </button>
-                                    )}
+                        <div>
+                            <label className={labelClass}>Selling Price (₹)</label>
+                            <input
+                                type="text"
+                                readOnly
+                                value={(
+                                    (Number(variant.mrp) || 0) -
+                                    ((Number(variant.mrp) || 0) *
+                                        (Number(variant.discount) || 0)) / 100
+                                ).toFixed(2)}
+                                className={`${inputClass} cursor-not-allowed text-[#c9a96e]`}
+                            />
+                        </div>
 
-                                    <p className="mt-2 text-[10px] text-gray-600">
-                                        Select another image to replace the current one.
-                                    </p>
-                                </div>
-                            )}
+                        <div>
+                            <label className={labelClass}>Stock Quantity *</label>
+                            <input
+                                type="number"
+                                value={variant.stock}
+                                onChange={(e) =>
+                                    handleVariantChange(index, "stock", e.target.value)
+                                }
+                                min="0"
+                                required
+                                className={inputClass}
+                            />
+                        </div>
+
+                        <div>
+                            <label className={labelClass}>Status</label>
+                            <select
+                                value={variant.status}
+                                onChange={(e) =>
+                                    handleVariantChange(index, "status", e.target.value)
+                                }
+                                className={inputClass}
+                            >
+                                <option value="1">Active</option>
+                                <option value="0">Inactive</option>
+                            </select>
                         </div>
                     </div>
-                </section>
+
+                      
+{/* Existing Variant Images */}
+{variant.existingImages?.length > 0 && (
+    <div className="mt-6">
+        <p className="mb-3 text-xs font-medium text-gray-400">
+            Existing Variant Images
+        </p>
+
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {variant.existingImages.map((image) => (
+                <div
+                    key={image.id}
+                    className="group relative overflow-hidden rounded-md border border-[#353630]"
+                >
+                    <img
+                        src={image.image_url}
+                        alt="Variant"
+                        className="h-32 w-full bg-[#18191b] object-contain p-2"
+                    />
+
+                    <button
+                        type="button"
+                        onClick={() =>
+                            removeExistingVariantImage(index, image.id)
+                        }
+                        className="absolute right-2 top-2 rounded-full bg-red-600 p-1.5 text-white opacity-100 transition hover:bg-red-700"
+                        title="Remove image"
+                    >
+                        <X size={14} />
+                    </button>
+                </div>
+            ))}
+        </div>
+    </div>
+)}
+
+
+                    {/* Upload New Variant Images */}
+                    <div className="mt-6">
+                        <label
+                            htmlFor={`variant-images-${index}`}
+                            className="flex cursor-pointer items-center justify-center gap-2 rounded-md border border-dashed border-[#555044] p-4 text-xs text-gray-400 transition hover:border-[#c9a96e] hover:text-[#c9a96e]"
+                        >
+                            <ImagePlus size={17} />
+                            Upload More Variant Images
+                        </label>
+
+                        <input
+                            id={`variant-images-${index}`}
+                            type="file"
+                            accept="image/png,image/jpeg,image/jpg"
+                            multiple
+                            onChange={(e) =>
+                                handleVariantImagesChange(index, e)
+                            }
+                            className="hidden"
+                        />
+
+                        {/* New Variant Image Previews */}
+                        {variant.imagePreviews.length > 0 && (
+                            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                                {variant.imagePreviews.map((preview, imageIndex) => (
+                                    <div
+                                        key={imageIndex}
+                                        className="relative overflow-hidden rounded-md border border-[#353630]"
+                                    >
+                                        <img
+                                            src={preview}
+                                            alt="New variant"
+                                            className="h-32 w-full bg-[#18191b] object-contain p-2"
+                                        />
+
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                removeVariantImage(index, imageIndex)
+                                            }
+                                            className="absolute right-2 top-2 rounded-full bg-red-500 p-1 text-white hover:bg-red-600"
+                                        >
+                                            <X size={13} />
+                                        </button>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                </div>
+            ))}
+        </div>
+    )}
+</section>
 
                 {/* Bottom Actions */}
                 <div className="flex flex-wrap justify-end gap-3 border-t border-[#353630] pt-5">

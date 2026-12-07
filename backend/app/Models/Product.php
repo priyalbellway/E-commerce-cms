@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Product extends Model
 {
@@ -41,4 +42,19 @@ class Product extends Model
     {
         return $this->belongsTo(Subcategory::class);
     }
+
+    // Product variants relationship
+public function variants(): HasMany
+{
+    return $this->hasMany(ProductVariant::class);
+}
+
+// Only common product images (not variant-specific)
+public function images(): HasMany
+{
+    return $this->hasMany(ProductImage::class)
+        ->whereNull('product_variant_id');
+}
+
+
 }
