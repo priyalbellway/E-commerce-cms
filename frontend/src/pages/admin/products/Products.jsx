@@ -424,9 +424,23 @@ function Products() {
                                                     "Uncategorized"}
                                             </p>
 
-                                            <p className="mt-2 text-sm font-medium text-[#c9a96e] sm:hidden">
-                                                ₹{Number(product.price || 0).toFixed(2)}
-                                            </p>
+                                           <div className="mt-2 flex flex-wrap items-center gap-2 sm:hidden">
+    <span className="text-sm font-semibold text-[#c9a96e]">
+        ₹{Number(product.price || 0).toFixed(2)}
+    </span>
+
+    {Number(product.discount) > 0 && (
+        <>
+            <span className="text-xs text-gray-500 line-through">
+                ₹{Number(product.mrp || 0).toFixed(2)}
+            </span>
+
+            <span className="text-[10px] text-green-400">
+                {Number(product.discount)}% OFF
+            </span>
+        </>
+    )}
+</div>
                                         </div>
                                     </div>
 

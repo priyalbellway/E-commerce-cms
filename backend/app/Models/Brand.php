@@ -13,6 +13,9 @@ class Brand extends Model
         'slug',
         'description',
         'logo',
+        'banner_image',
+        'banner_title',
+        'banner_description',
         'status',
     ];
 
@@ -25,4 +28,5 @@ class Brand extends Model
         return $this->hasMany(Product::class);
     }
 }
+
 

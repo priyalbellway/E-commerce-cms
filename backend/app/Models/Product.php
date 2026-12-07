@@ -14,6 +14,8 @@ class Product extends Model
         'subcategory_id',
         'name',
         'description',
+        'mrp',
+        'discount',
         'price',
         'stock',
         'image',

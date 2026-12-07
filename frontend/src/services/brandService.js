@@ -32,3 +32,11 @@ export const deleteBrand = async (id) => {
     const response = await api.delete(`/brands/${id}`);
     return response.data;
 };
+
+
+
+// Get active brands for homepage banner slider
+export const getActiveBrands = async () => {
+    const response = await api.get("/active-brands");
+    return response.data;
+};

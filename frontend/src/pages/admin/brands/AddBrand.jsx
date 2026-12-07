@@ -17,9 +17,13 @@ function AddBrand() {
         description: "",
         logo: null,
         status: true,
+        banner_image: null,
+        banner_title: "",
+        banner_description: "",
     });
 
     const [preview, setPreview] = useState(null);
+    const [bannerPreview, setBannerPreview] = useState(null);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
 
@@ -53,6 +57,20 @@ function AddBrand() {
         }
     };
 
+    // Handle banner image upload
+    const handleBannerChange = (e) => {
+        const file = e.target.files[0];
+
+        if (file) {
+            setFormData((prev) => ({
+                ...prev,
+                banner_image: file,
+            }));
+
+            setBannerPreview(URL.createObjectURL(file));
+        }
+    };
+
     // Submit brand
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -70,6 +88,14 @@ function AddBrand() {
             if (formData.logo) {
                 data.append("logo", formData.logo);
             }
+
+            // Homepage banner fields
+            data.append("banner_title", formData.banner_title);
+            data.append(
+                "banner_description",
+                formData.banner_description
+            );
+            data.append("banner_image", formData.banner_image);
 
             await createBrand(data);
 
@@ -211,7 +237,7 @@ function AddBrand() {
                 </div>
 
                 {/* Brand Logo */}
-                <div>
+                <div className="mb-7">
 
                     <h2 className="mb-5 border-b border-[#353630] pb-3 text-sm font-semibold tracking-wide">
                         Brand Logo
@@ -272,6 +298,119 @@ function AddBrand() {
                                 <li>• Maximum file size: 2 MB.</li>
                                 <li>• Prefer transparent PNG logos.</li>
                                 <li>• Use a clear and readable logo.</li>
+                            </ul>
+
+                        </div>
+
+                    </div>
+                </div>
+
+                {/* Homepage Banner */}
+                <div>
+
+                    <h2 className="mb-5 border-b border-[#353630] pb-3 text-sm font-semibold tracking-wide">
+                        Homepage Banner
+                    </h2>
+
+                    <p className="mb-5 text-xs text-gray-400">
+                        This banner will appear in the main NOVA homepage slider.
+                    </p>
+
+                    <div className="mb-5 grid grid-cols-1 gap-5">
+
+                        {/* Banner Title */}
+                        <div>
+                            <label className={labelClass}>
+                                Banner Title *
+                            </label>
+
+                            <input
+                                type="text"
+                                name="banner_title"
+                                value={formData.banner_title}
+                                onChange={handleChange}
+                                required
+                                maxLength={255}
+                                placeholder="Example: Elevate Your Everyday Style"
+                                className={inputClass}
+                            />
+                        </div>
+
+                        {/* Banner Description */}
+                        <div>
+                            <label className={labelClass}>
+                                Banner Description *
+                            </label>
+
+                            <textarea
+                                name="banner_description"
+                                value={formData.banner_description}
+                                onChange={handleChange}
+                                required
+                                rows={3}
+                                placeholder="Write a short description for the homepage banner"
+                                className={`${inputClass} resize-none`}
+                            />
+                        </div>
+
+                    </div>
+
+                    {/* Banner Image Upload */}
+                    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_220px]">
+
+                        <div>
+                            <label className={labelClass}>
+                                Upload Banner Image *
+                            </label>
+
+                            <label className="flex min-h-[220px] cursor-pointer flex-col items-center justify-center overflow-hidden rounded-md border-2 border-dashed border-[#555044] bg-[#101113] p-5 transition hover:border-[#c9a96e]">
+
+                                {bannerPreview ? (
+                                    <img
+                                        src={bannerPreview}
+                                        alt="Homepage banner preview"
+                                        className="h-[220px] w-full rounded-md object-cover"
+                                    />
+                                ) : (
+                                    <>
+                                        <ImagePlus
+                                            size={32}
+                                            className="mb-3 text-[#c9a96e]"
+                                        />
+
+                                        <span className="text-sm text-gray-300">
+                                            Click to upload banner image
+                                        </span>
+
+                                        <span className="mt-2 text-xs text-gray-500">
+                                            PNG, JPG or WEBP
+                                        </span>
+                                    </>
+                                )}
+
+                                <input
+                                    type="file"
+                                    accept="image/png,image/jpeg,image/jpg,image/webp"
+                                    onChange={handleBannerChange}
+                                    required
+                                    className="hidden"
+                                />
+                            </label>
+                        </div>
+
+                        {/* Banner Guidelines */}
+                        <div className="rounded-md border border-[#353630] bg-[#101113] p-4">
+
+                            <h3 className="mb-3 text-xs font-semibold text-[#c9a96e]">
+                                BANNER GUIDELINES
+                            </h3>
+
+                            <ul className="space-y-3 text-xs leading-5 text-gray-400">
+                                <li>• Use a high-quality landscape image.</li>
+                                <li>• Supported formats: PNG, JPG, WEBP.</li>
+                                <li>• Maximum file size: 5 MB.</li>
+                                <li>• Choose an image suitable for a large screen.</li>
+                                <li>• Keep enough space for text overlay.</li>
                             </ul>
 
                         </div>

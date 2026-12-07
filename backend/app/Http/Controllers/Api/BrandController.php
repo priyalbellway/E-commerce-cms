@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 
+
 use App\Http\Controllers\Controller;
 use App\Models\Brand;
 use Illuminate\Http\Request;
@@ -12,8 +13,8 @@ use Illuminate\Validation\Rule;
 
 class BrandController extends Controller
 {
-    // Add logo URL to brand
-    private function addLogoUrl($brand)
+    // Add logo and banner URLs
+    private function addImageUrls($brand)
     {
         $brand->setAttribute(
             'logo_url',
@@ -22,8 +23,36 @@ class BrandController extends Controller
                 : null
         );
 
+        $brand->setAttribute(
+            'banner_image_url',
+            $brand->banner_image
+                ? asset('storage/' . $brand->banner_image)
+                : null
+        );
+
         return $brand;
     }
+
+    // Get active brands for homepage banner slider
+public function activeBrands()
+{
+    $brands = Brand::where('status', true)
+        ->whereNotNull('banner_image')
+        ->whereNotNull('banner_title')
+        ->whereNotNull('banner_description')
+        ->latest()
+        ->get();
+
+    $brands->each(function ($brand) {
+        $this->addImageUrls($brand);
+    });
+
+    return response()->json([
+        'status' => true,
+        'message' => 'Active brands fetched successfully',
+        'data' => $brands
+    ], 200);
+}
 
     // 1. Get all brands
     public function index()
@@ -33,7 +62,7 @@ class BrandController extends Controller
             ->get();
 
         $brands->each(function ($brand) {
-            $this->addLogoUrl($brand);
+            $this->addImageUrls($brand);
         });
 
         return response()->json([
@@ -49,7 +78,7 @@ class BrandController extends Controller
         $brand = Brand::withCount('products')
             ->findOrFail($id);
 
-        $this->addLogoUrl($brand);
+        $this->addImageUrls($brand);
 
         return response()->json([
             'status' => true,
@@ -64,24 +93,52 @@ class BrandController extends Controller
         $validated = $request->validate([
             'name' => 'required|string|max:255|unique:brands,name',
             'description' => 'nullable|string',
+
             'logo' => 'required|image|mimes:jpeg,png,jpg,webp|max:2048',
+
+            'banner_image' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
+            'banner_title' => 'nullable|string|max:255',
+            'banner_description' => 'nullable|string',
+
             'status' => 'sometimes|boolean',
         ]);
 
         $logoPath = $request->file('logo')
             ->store('brands', 'public');
 
-        $brand = Brand::create([
-            'name' => $validated['name'],
-            'slug' => Str::slug($validated['name']),
-            'description' => $validated['description'] ?? null,
-            'logo' => $logoPath,
-            'status' => $validated['status'] ?? true,
-        ]);
+        $bannerPath = null;
+
+        if ($request->hasFile('banner_image')) {
+            $bannerPath = $request->file('banner_image')
+                ->store('brand-banners', 'public');
+        }
+
+        try {
+            $brand = Brand::create([
+                'name' => $validated['name'],
+                'slug' => Str::slug($validated['name']),
+                'description' => $validated['description'] ?? null,
+                'logo' => $logoPath,
+
+                'banner_image' => $bannerPath,
+                'banner_title' => $validated['banner_title'] ?? null,
+                'banner_description' => $validated['banner_description'] ?? null,
+
+                'status' => $validated['status'] ?? true,
+            ]);
+        } catch (\Throwable $e) {
+            Storage::disk('public')->delete($logoPath);
+
+            if ($bannerPath) {
+                Storage::disk('public')->delete($bannerPath);
+            }
+
+            throw $e;
+        }
 
         $brand->loadCount('products');
 
-        $this->addLogoUrl($brand);
+        $this->addImageUrls($brand);
 
         return response()->json([
             'status' => true,
@@ -103,13 +160,23 @@ class BrandController extends Controller
                 'max:255',
                 Rule::unique('brands', 'name')->ignore($brand->id),
             ],
+
             'description' => 'sometimes|nullable|string',
+
             'logo' => 'sometimes|nullable|image|mimes:jpeg,png,jpg,webp|max:2048',
+
+            'banner_image' => 'sometimes|nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
+            'banner_title' => 'sometimes|nullable|string|max:255',
+            'banner_description' => 'sometimes|nullable|string',
+
             'status' => 'sometimes|boolean',
         ]);
 
         $oldLogo = $brand->logo;
+        $oldBanner = $brand->banner_image;
+
         $newLogo = null;
+        $newBanner = null;
 
         if (isset($validated['name'])) {
             $validated['slug'] = Str::slug($validated['name']);
@@ -122,17 +189,32 @@ class BrandController extends Controller
             $validated['logo'] = $newLogo;
         }
 
+        if ($request->hasFile('banner_image')) {
+            $newBanner = $request->file('banner_image')
+                ->store('brand-banners', 'public');
+
+            $validated['banner_image'] = $newBanner;
+        }
+
         try {
             $brand->update($validated);
 
-            // Delete old logo only after successful update
+            // Delete old images after successful update
             if ($newLogo && $oldLogo) {
                 Storage::disk('public')->delete($oldLogo);
             }
+
+            if ($newBanner && $oldBanner) {
+                Storage::disk('public')->delete($oldBanner);
+            }
         } catch (\Throwable $e) {
-            // Delete newly uploaded logo if update fails
+            // Clean up new files if update fails
             if ($newLogo) {
                 Storage::disk('public')->delete($newLogo);
+            }
+
+            if ($newBanner) {
+                Storage::disk('public')->delete($newBanner);
             }
 
             throw $e;
@@ -141,7 +223,7 @@ class BrandController extends Controller
         $brand->refresh();
         $brand->loadCount('products');
 
-        $this->addLogoUrl($brand);
+        $this->addImageUrls($brand);
 
         return response()->json([
             'status' => true,
@@ -155,7 +237,7 @@ class BrandController extends Controller
     {
         $brand = Brand::findOrFail($id);
 
-        // Prevent deleting a brand assigned to products
+        // Prevent deleting brands assigned to products
         if ($brand->products()->exists()) {
             return response()->json([
                 'status' => false,
@@ -164,11 +246,16 @@ class BrandController extends Controller
         }
 
         $logo = $brand->logo;
+        $banner = $brand->banner_image;
 
         $brand->delete();
 
         if ($logo) {
             Storage::disk('public')->delete($logo);
+        }
+
+        if ($banner) {
+            Storage::disk('public')->delete($banner);
         }
 
         return response()->json([

@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import Navbar from "../components/Navbar";
 import { getProducts } from "../../../services/productService";
 import { getCategories } from "../../../services/categoryService";
+import { getActiveBrands } from "../../../services/brandService";
 
 function Home() {
     const [products, setProducts] = useState([]);
@@ -11,6 +12,9 @@ function Home() {
     const [loading, setLoading] = useState(true);
     const [productError, setProductError] = useState("");
     const [categoryError, setCategoryError] = useState("");
+    // Homepage brand banner slider
+const [brands, setBrands] = useState([]);
+const [currentBrandIndex, setCurrentBrandIndex] = useState(0);
 
     // Category slider
     const categorySliderRef = useRef(null);
@@ -99,11 +103,12 @@ function Home() {
                 setProductError("");
                 setCategoryError("");
 
-                const [productResult, categoryResult] =
-                    await Promise.allSettled([
-                        getProducts(),
-                        getCategories(),
-                    ]);
+    const [productResult, categoryResult, brandResult] =
+        await Promise.allSettled([
+        getProducts(),
+        getCategories(),
+        getActiveBrands(),
+    ]);
 
                 if (productResult.status === "fulfilled") {
                     console.log(
@@ -153,6 +158,22 @@ function Home() {
 
                     setCategoryError("Unable to load categories.");
                 }
+
+                // Handle active brands
+if (brandResult.status === "fulfilled") {
+    console.log("ACTIVE BRANDS RESPONSE:", brandResult.value);
+
+    const brandData = getRecords(brandResult.value);
+
+    console.log("ACTIVE BRANDS:", brandData);
+
+    setBrands(brandData);
+} else {
+    console.error(
+        "Active Brands API Error:",
+        brandResult.reason
+    );
+}
             } catch (error) {
                 console.error("Homepage Error:", error);
             } finally {
@@ -162,6 +183,21 @@ function Home() {
 
         fetchHomeData();
     }, []);
+
+      // AUTOMATIC BRAND BANNER SLIDER
+    useEffect(() => {
+    if (brands.length <= 1) {
+        return;
+    }
+
+    const brandInterval = setInterval(() => {
+        setCurrentBrandIndex((prevIndex) =>
+            (prevIndex + 1) % brands.length
+        );
+    }, 2000);
+
+    return () => clearInterval(brandInterval);
+}, [brands]);
 
     // AUTOMATIC CATEGORY SCROLLING
     useEffect(() => {
@@ -239,6 +275,16 @@ function Home() {
           }
         : {};
 
+        // Current homepage banner brand
+const currentBrand = brands[currentBrandIndex];
+
+const currentBrandImage = currentBrand
+    ? getImageUrl(
+          currentBrand.banner_image_url ||
+          currentBrand.banner_image
+      )
+    : null;
+
     // Banner image
     const bannerImage = "/images/nova-banner.jpg";
 
@@ -247,7 +293,7 @@ function Home() {
 
             <Navbar />
 
-            {/* HERO SECTION */}
+             {/* HERO SECTION */}
             <section className="relative flex min-h-[650px] items-center overflow-hidden border-b border-[#292a27] px-6 py-24 sm:px-10 lg:px-[10%]">
 
                 <div className="absolute right-[-100px] top-[-120px] h-[450px] w-[450px] rounded-full bg-[#c9a96e]/5 blur-[100px]" />
@@ -307,7 +353,7 @@ function Home() {
                 </div>
             </section>
 
-            {/* BENEFITS SECTION */}
+             {/* BENEFITS SECTION */}
             <section className="grid grid-cols-1 border-b border-[#292a27] px-6 py-9 sm:grid-cols-3 sm:px-10 lg:px-[10%]">
 
                 <div className="flex items-center gap-5 border-b border-[#292a27] py-5 sm:border-b-0 sm:border-r sm:py-2">
@@ -359,8 +405,172 @@ function Home() {
                 </div>
             </section>
 
+                
+                    
+{/* PREMIUM DYNAMIC BRAND SHOWCASE */}
+<section className="relative isolate min-h-[480px] overflow-hidden border-y border-[#292a27] bg-[#101113] sm:min-h-[650px]">
+
+    {/* BACKGROUND IMAGE */}
+    {currentBrandImage && (
+        <img
+            key={currentBrand.id}
+            src={currentBrandImage}
+            alt={currentBrand.banner_title}
+            className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-[5000ms] ease-out scale-105"
+        />
+    )}
+
+    {/* BACKGROUND OVERLAYS */}
+    <div className="absolute inset-0 bg-gradient-to-r from-[#090a0a]/95 via-[#101113]/75 to-[#101113]/20" />
+
+    <div className="absolute inset-0 bg-gradient-to-t from-[#101113]/80 via-transparent to-[#101113]/20" />
+
+    {/* GOLD DECORATIVE GLOW */}
+    <div className="absolute -right-32 top-[-100px] h-[400px] w-[400px] rounded-full bg-[#c9a96e]/10 blur-[120px]" />
+
+    {/* MAIN CONTENT */}
+    <div className="relative z-10 flex min-h-[580px] items-center px-6 py-24 sm:min-h-[650px] sm:px-12 lg:px-[10%]">
+
+        {currentBrand ? (
+            <div
+                key={currentBrand.id}
+                className="w-full max-w-3xl animate-[brandReveal_0.9s_ease-out]"
+            >
+
+                {/* BRAND LABEL */}
+                <div className="mb-8 flex items-center gap-4">
+                    <span className="h-px w-10 bg-[#c9a96e]" />
+
+                    <span className="text-[10px] font-semibold uppercase tracking-[5px] text-[#c9a96e]">
+                        NOVA EXCLUSIVE COLLECTION
+                    </span>
+                </div>
+
+                {/* BRAND NAME */}
+                <p className="mb-4 text-xs font-medium uppercase tracking-[4px] text-white/65">
+                    {currentBrand.name}
+                </p>
+
+                {/* BANNER TITLE */}
+                <h2 className="max-w-3xl font-serif text-5xl font-medium leading-[1.12] tracking-tight text-white sm:text-6xl lg:text-7xl">
+                    {currentBrand.banner_title}
+                    <span className="ml-2 text-[#c9a96e]">.</span>
+                </h2>
+
+                {/* DESCRIPTION */}
+                <p className="mt-7 max-w-xl text-sm leading-8 text-white/75 sm:text-base">
+                    {currentBrand.banner_description}
+                </p>
+
+                {/* ACTION BUTTON */}
+                {/* <Link
+                    to="/products"
+                    className="group mt-10 inline-flex items-center gap-8 border border-[#c9a96e] bg-[#c9a96e]/5 px-7 py-4 text-[10px] font-semibold tracking-[3px] text-[#e0c18d] backdrop-blur-sm transition-all duration-300 hover:bg-[#c9a96e] hover:text-[#101113]"
+                >
+                    EXPLORE COLLECTION
+
+                    <span className="text-lg transition-transform duration-300 group-hover:translate-x-2">
+                        →
+                    </span>
+                </Link> */}
+
+            </div>
+        ) : (
+            /* FALLBACK */
+            <div className="max-w-2xl">
+                <span className="text-[10px] font-semibold tracking-[5px] text-[#c9a96e]">
+                    DISCOVER NOVA
+                </span>
+
+                <h2 className="mt-6 font-serif text-5xl leading-tight sm:text-7xl">
+                    Explore Our
+                    <br />
+                    <span className="italic text-[#c9a96e]">
+                        Collections.
+                    </span>
+                </h2>
+
+                <p className="mt-6 max-w-lg text-sm leading-8 text-white/65">
+                    Discover carefully selected brands and collections
+                    designed to elevate your everyday experience.
+                </p>
+            </div>
+        )}
+
+    </div>
+
+    {/* PREVIOUS / NEXT BUTTONS */}
+    {brands.length > 1 && (
+        <div className="absolute bottom-24 right-6 z-20 flex items-center gap-3 sm:bottom-28 sm:right-[10%]">
+
+            <button
+                type="button"
+                onClick={() =>
+                    setCurrentBrandIndex((prev) =>
+                        (prev - 1 + brands.length) % brands.length
+                    )
+                }
+                aria-label="Previous brand"
+                className="flex h-11 w-11 items-center justify-center rounded-full border border-white/30 text-white transition duration-300 hover:border-[#c9a96e] hover:bg-[#c9a96e] hover:text-[#101113]"
+            >
+                ←
+            </button>
+
+            <button
+                type="button"
+                onClick={() =>
+                    setCurrentBrandIndex((prev) =>
+                        (prev + 1) % brands.length
+                    )
+                }
+                aria-label="Next brand"
+                className="flex h-11 w-11 items-center justify-center rounded-full border border-[#c9a96e] text-[#c9a96e] transition duration-300 hover:bg-[#c9a96e] hover:text-[#101113]"
+            >
+                →
+            </button>
+
+        </div>
+    )}
+
+    {/* SLIDER INDICATORS */}
+    {brands.length > 1 && (
+        <div className="absolute bottom-10 left-6 z-20 flex items-center gap-3 sm:left-[10%]">
+
+            {brands.map((brand, index) => (
+                <button
+                    key={brand.id}
+                    type="button"
+                    onClick={() => setCurrentBrandIndex(index)}
+                    aria-label={`Show ${brand.name} banner`}
+                    className={`h-[3px] transition-all duration-500 ${
+                        index === currentBrandIndex
+                            ? "w-12 bg-[#c9a96e]"
+                            : "w-5 bg-white/40 hover:bg-white"
+                    }`}
+                />
+            ))}
+
+            <span className="ml-3 text-[9px] tracking-[3px] text-white/60">
+                {String(currentBrandIndex + 1).padStart(2, "0")}
+                {" / "}
+                {String(brands.length).padStart(2, "0")}
+            </span>
+
+        </div>
+    )}
+
+    {/* BOTTOM BRAND FOOTER */}
+    <div className="absolute bottom-3 right-6 z-10 text-[8px] tracking-[3px] text-white/40 sm:right-[10%]">
+        STYLE · QUALITY · NOVA
+    </div>
+
+</section>
+
+
+
+
             {/* EXPLORE SECTION - LARGE PRODUCT AND CATEGORY CARDS */}
-            <section className="px-6 py-24 sm:px-10 lg:px-[10%]">
+            <section className="px-6 py-10 sm:px-10 lg:px-[5%]">
 
                 <div className="mb-12">
                     <span className="text-[10px] font-semibold tracking-[4px] text-[#c9a96e]">
@@ -474,7 +684,7 @@ function Home() {
             {/* NOVA IMAGE BANNER */}
             <section className="px-6 pb-20 sm:px-10 lg:px-[0%]">
 
-                <div className="relative min-h-[480px] overflow-hidden border border-[#353630] bg-[#191a19]">
+                <div className="relative min-h-[580px] overflow-hidden border border-[#353630] bg-[#191a19]">
 
                     {bannerImage && (
                         <img
@@ -591,7 +801,6 @@ function Home() {
                         {[...categories, ...categories].map(
                             (category, index) => {
                                 const imageUrl = getItemImage(category);
-
                                 return (
                                     <Link
                                         key={`${category.id}-${index}`}

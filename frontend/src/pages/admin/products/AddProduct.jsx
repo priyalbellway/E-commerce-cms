@@ -30,6 +30,8 @@ function AddProduct() {
     const [formData, setFormData] = useState({
         name: "",
         description: "",
+        mrp: "",
+        discount: "",
         price: "",
         stock: "",
         brand_id: "",
@@ -106,6 +108,26 @@ function AddProduct() {
         }));
     };
 
+    const handlePricingChange = (e) => {
+    const { name, value } = e.target;
+
+    setFormData((prev) => {
+        const updatedData = {
+            ...prev,
+            [name]: value,
+        };
+
+        const mrp = Number(updatedData.mrp) || 0;
+        const discount = Number(updatedData.discount) || 0;
+
+        const sellingPrice = mrp - (mrp * discount) / 100;
+
+        updatedData.price = sellingPrice.toFixed(2);
+
+        return updatedData;
+    });
+};
+
     // Handle category selection
     const handleCategoryChange = (e) => {
         const categoryId = e.target.value;
@@ -177,6 +199,8 @@ function AddProduct() {
             data.append("name", formData.name.trim());
             data.append("description", formData.description);
             data.append("price", formData.price);
+            data.append("mrp", formData.mrp);
+            data.append("discount", formData.discount || 0);
             data.append("stock", formData.stock);
 
             data.append("brand_id", formData.brand_id);
@@ -461,60 +485,96 @@ function AddProduct() {
                         Pricing & Inventory
                     </h2>
 
-                    <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                     <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
 
-                        <div>
-                            <label className={labelClass}>
-                                Price (₹) *
-                            </label>
+    {/* MRP */}
+    <div>
+        <label className={labelClass}>
+            MRP (₹) *
+        </label>
 
-                            <input
-                                type="number"
-                                name="price"
-                                value={formData.price}
-                                onChange={handleChange}
-                                min="0"
-                                step="0.01"
-                                required
-                                placeholder="0.00"
-                                className={inputClass}
-                            />
-                        </div>
+        <input
+            type="number"
+            name="mrp"
+            value={formData.mrp}
+            onChange={handlePricingChange}
+            min="0"
+            step="0.01"
+            required
+            placeholder="Enter MRP"
+            className={inputClass}
+        />
+    </div>
 
-                        <div>
-                            <label className={labelClass}>
-                                Stock Quantity *
-                            </label>
+    {/* Discount */}
+    <div>
+        <label className={labelClass}>
+            Discount (%)
+        </label>
 
-                            <input
-                                type="number"
-                                name="stock"
-                                value={formData.stock}
-                                onChange={handleChange}
-                                min="0"
-                                required
-                                placeholder="Enter stock"
-                                className={inputClass}
-                            />
-                        </div>
+        <input
+            type="number"
+            name="discount"
+            value={formData.discount}
+            onChange={handlePricingChange}
+            min="0"
+            max="100"
+            step="0.01"
+            placeholder="Enter discount"
+            className={inputClass}
+        />
+    </div>
 
-                        <div>
-                            <label className={labelClass}>
-                                Product Status
-                            </label>
+    {/* Selling Price */}
+    <div>
+        <label className={labelClass}>
+            Total Price / Selling Price (₹)
+        </label>
 
-                            <select
-                                name="status"
-                                value={formData.status}
-                                onChange={handleChange}
-                                className={inputClass}
-                            >
-                                <option value="1">Active</option>
-                                <option value="0">Inactive</option>
-                            </select>
-                        </div>
+        <input
+            type="number"
+            value={formData.price}
+            readOnly
+            className={`${inputClass} cursor-not-allowed text-[#c9a96e]`}
+        />
+    </div>
 
-                    </div>
+    {/* Stock */}
+    <div>
+        <label className={labelClass}>
+            Stock Quantity *
+        </label>
+
+        <input
+            type="number"
+            name="stock"
+            value={formData.stock}
+            onChange={handleChange}
+            min="0"
+            required
+            placeholder="Enter stock"
+            className={inputClass}
+        />
+    </div>
+
+    {/* Status */}
+    <div>
+        <label className={labelClass}>
+            Product Status
+        </label>
+
+        <select
+            name="status"
+            value={formData.status}
+            onChange={handleChange}
+            className={inputClass}
+        >
+            <option value="1">Active</option>
+            <option value="0">Inactive</option>
+        </select>
+    </div>
+
+</div>
                 </section>
 
                 {/* Product Image */}

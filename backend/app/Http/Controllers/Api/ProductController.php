@@ -108,18 +108,28 @@ class ProductController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'brand_id' => 'required|exists:brands,id',
-            'category_id' => 'required|exists:categories,id',
-            'subcategory_group_id' => 'required|exists:subcategory_groups,id',
-            'subcategory_id' => 'required|exists:subcategories,id',
+    'brand_id' => 'required|exists:brands,id',
+    'category_id' => 'required|exists:categories,id',
+    'subcategory_group_id' => 'required|exists:subcategory_groups,id',
+    'subcategory_id' => 'required|exists:subcategories,id',
 
-            'name' => 'required|string|max:255',
-            'description' => 'nullable|string',
-            'price' => 'required|numeric|min:0',
-            'stock' => 'required|integer|min:0',
-            'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
-            'status' => 'sometimes|boolean',
-        ]);
+    'name' => 'required|string|max:255',
+    'description' => 'nullable|string',
+
+    'mrp' => 'required|numeric|min:0',
+    'discount' => 'required|numeric|min:0|max:100',
+    'price' => 'required|numeric|min:0',
+
+    'stock' => 'required|integer|min:0',
+    'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
+    'status' => 'sometimes|boolean',
+]);
+
+          $validated['price'] = round(
+    $validated['mrp'] -
+    ($validated['mrp'] * $validated['discount'] / 100),
+    2
+);
 
         // Brand is independent; validate only the category hierarchy
         $this->validateProductRelations($validated);
@@ -159,7 +169,23 @@ class ProductController extends Controller
             'stock' => 'sometimes|required|integer|min:0',
             'image' => 'sometimes|nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
             'status' => 'sometimes|boolean',
+            'mrp' => 'sometimes|required|numeric|min:0',
+            'discount' => 'sometimes|required|numeric|min:0|max:100',
+            'price' => 'sometimes|required|numeric|min:0',
         ]);
+
+        $mrp = $validated['mrp'] ?? $product->mrp;
+$discount = $validated['discount'] ?? $product->discount;
+
+if (
+    array_key_exists('mrp', $validated) ||
+    array_key_exists('discount', $validated)
+) {
+    $validated['price'] = round(
+        $mrp - ($mrp * $discount / 100),
+        2
+    );
+}
 
         // If taxonomy is changed, all three selections must be supplied.
         $taxonomyFields = [

@@ -42,18 +42,20 @@ function EditProduct() {
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState("");
 
-    const [formData, setFormData] = useState({
-        name: "",
-        description: "",
-        price: "",
-        stock: "",
-        brand_id: "",
-        category_id: "",
-        subcategory_group_id: "",
-        subcategory_id: "",
-        status: "1",
-        image: null,
-    });
+   const [formData, setFormData] = useState({
+    name: "",
+    description: "",
+    mrp: "",
+    discount: "0",
+    price: "",
+    stock: "",
+    brand_id: "",
+    category_id: "",
+    subcategory_group_id: "",
+    subcategory_id: "",
+    status: "1",
+    image: null,
+});
 
     const [preview, setPreview] = useState("");
     const [existingImage, setExistingImage] = useState("");
@@ -116,6 +118,8 @@ function EditProduct() {
                 setFormData({
                     name: product.name || "",
                     description: product.description || "",
+                    mrp: product.mrp ?? "",
+                    discount: product.discount ?? "0",
                     price: product.price ?? "",
                     stock: product.stock ?? "",
                     brand_id: String(product.brand_id ?? ""),
@@ -184,6 +188,26 @@ function EditProduct() {
         });
     };
 
+    const handlePricingChange = (e) => {
+    const { name, value } = e.target;
+
+    setFormData((prev) => {
+        const updatedData = {
+            ...prev,
+            [name]: value,
+        };
+
+        const mrp = Number(updatedData.mrp) || 0;
+        const discount = Number(updatedData.discount) || 0;
+
+        updatedData.price = (
+            mrp - (mrp * discount) / 100
+        ).toFixed(2);
+
+        return updatedData;
+    });
+};
+
     // Handle image selection
     const handleImageChange = (e) => {
         const file = e.target.files?.[0];
@@ -223,6 +247,8 @@ function EditProduct() {
 
             data.append("name", formData.name);
             data.append("description", formData.description);
+            data.append("mrp", formData.mrp);
+            data.append("discount", formData.discount || 0);
             data.append("price", formData.price);
             data.append("stock", formData.stock);
 
@@ -492,59 +518,81 @@ function EditProduct() {
                         Pricing & Inventory
                     </h2>
 
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
 
-                        <div>
-                            <label className={labelClass}>
-                                Price (₹) *
-                            </label>
+    {/* MRP */}
+    <div>
+        <label className={labelClass}>MRP (₹) *</label>
+        <input
+            type="number"
+            name="mrp"
+            value={formData.mrp}
+            onChange={handlePricingChange}
+            min="0"
+            step="0.01"
+            required
+            placeholder="Enter MRP"
+            className={inputClass}
+        />
+    </div>
 
-                            <input
-                                type="number"
-                                name="price"
-                                value={formData.price}
-                                onChange={handleChange}
-                                min="0"
-                                step="0.01"
-                                required
-                                placeholder="0.00"
-                                className={inputClass}
-                            />
-                        </div>
+    {/* Discount */}
+    <div>
+        <label className={labelClass}>Discount (%)</label>
+        <input
+            type="number"
+            name="discount"
+            value={formData.discount}
+            onChange={handlePricingChange}
+            min="0"
+            max="100"
+            step="0.01"
+            required
+            className={inputClass}
+        />
+    </div>
 
-                        <div>
-                            <label className={labelClass}>
-                                Stock Quantity *
-                            </label>
+    {/* Selling Price */}
+    <div>
+        <label className={labelClass}>Selling Price (₹)</label>
+        <input
+            type="number"
+            value={formData.price}
+            readOnly
+            className={`${inputClass} cursor-not-allowed text-[#c9a96e]`}
+        />
+    </div>
 
-                            <input
-                                type="number"
-                                name="stock"
-                                value={formData.stock}
-                                onChange={handleChange}
-                                min="0"
-                                required
-                                placeholder="Enter stock"
-                                className={inputClass}
-                            />
-                        </div>
+    {/* Stock */}
+    <div>
+        <label className={labelClass}>Stock Quantity *</label>
+        <input
+            type="number"
+            name="stock"
+            value={formData.stock}
+            onChange={handleChange}
+            min="0"
+            required
+            placeholder="Enter stock"
+            className={inputClass}
+        />
+    </div>
 
-                        <div>
-                            <label className={labelClass}>
-                                Product Status
-                            </label>
+    {/* Status */}
+    <div>
+        <label className={labelClass}>Product Status</label>
+        <select
+            name="status"
+            value={formData.status}
+            onChange={handleChange}
+            className={inputClass}
+        >
+            <option value="1">Active</option>
+            <option value="0">Inactive</option>
+        </select>
+    </div>
 
-                            <select
-                                name="status"
-                                value={formData.status}
-                                onChange={handleChange}
-                                className={inputClass}
-                            >
-                                <option value="1">Active</option>
-                                <option value="0">Inactive</option>
-                            </select>
-                        </div>
-                    </div>
+</div>
                 </section>
 
                 {/* Product Image */}
