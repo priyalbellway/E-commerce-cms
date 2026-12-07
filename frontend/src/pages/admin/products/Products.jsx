@@ -390,23 +390,28 @@ function Products() {
                                     {/* PRODUCT INFORMATION */}
                                     <div className="flex min-w-0 items-center gap-4">
 
-                                        {/* PRODUCT IMAGE */}
-                                        <div className="h-[55px] w-[55px] shrink-0 overflow-hidden border border-white/10 bg-[#222426]">
-                                            {product.image_url ? (
-                                                <img
-                                                    src={product.image_url}
-                                                    alt={product.name}
-                                                    className="h-full w-full object-cover"
-                                                />
-                                            ) : (
-                                                <div className="grid h-full w-full place-items-center">
-                                                    <Package
-                                                        size={25}
-                                                        className="text-gray-500"
-                                                    />
-                                                </div>
-                                            )}
-                                        </div>
+                                       
+{/* PRODUCT IMAGE */}
+<div className="h-[55px] w-[55px] shrink-0 overflow-hidden border border-white/10 bg-[#222426]">
+    {product.image_url || product.images?.[0]?.image_url ? (
+        <img
+            src={
+                product.image_url ||
+                product.images[0].image_url
+            }
+            alt={product.name}
+            className="h-full w-full object-cover"
+        />
+    ) : (
+        <div className="grid h-full w-full place-items-center">
+            <Package
+                size={25}
+                className="text-gray-500"
+            />
+        </div>
+    )}
+</div>
+
 
                                         {/* PRODUCT DETAILS */}
                                         <div className="min-w-0">
