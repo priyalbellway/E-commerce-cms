@@ -26,27 +26,31 @@ const searchQuery = searchParams.get("search");
 
     const BASE_URL = API_URL.replace(/\/api\/?$/, "");
 
-    // Get product image
-    const getImageUrl = (product) => {
-        const image =
-            product.image_url ||
-            product.image ||
-            product.thumbnail;
+    
+// Get product image
+const getImageUrl = (product) => {
+    const image =
+        product?.images?.[0]?.image_url ||
+        product?.images?.[0]?.image ||
+        product?.image_url ||
+        product?.image ||
+        product?.thumbnail;
 
-        if (!image) return null;
+    if (!image) return null;
 
-        if (/^https?:\/\//i.test(image)) {
-            return image;
-        }
+    if (/^https?:\/\//i.test(image)) {
+        return image;
+    }
 
-        const cleanPath = image.replace(/^\/+/, "");
+    const cleanPath = image.replace(/^\/+/, "");
 
-        if (cleanPath.startsWith("storage/")) {
-            return `${BASE_URL}/${cleanPath}`;
-        }
+    if (cleanPath.startsWith("storage/")) {
+        return `${BASE_URL}/${cleanPath}`;
+    }
 
-        return `${BASE_URL}/storage/${cleanPath}`;
-    };
+    return `${BASE_URL}/storage/${cleanPath}`;
+};
+
 
     // Fetch products
     useEffect(() => {

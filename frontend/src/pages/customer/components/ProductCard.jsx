@@ -1,9 +1,36 @@
-
 import { Link } from "react-router-dom";
 import { ShoppingBag } from "lucide-react";
 
 function ProductCard({ product }) {
-    const imageUrl = product.image_url || null;
+     console.log("PRODUCT CARD COMPONENT RUNNING:", product);
+    const API_URL = (
+        import.meta.env.VITE_API_BASE_URL ||
+        "http://127.0.0.1:8000/api"
+    ).replace(/\/$/, "");
+
+    const BASE_URL = API_URL.replace(/\/api\/?$/, "");
+
+    const getImageUrl = (item) => {
+        const image = item?.image_url || item?.image || item?.thumbnail;
+
+        if (!image) return null;
+
+        if (image.startsWith("http")) return image;
+
+        const cleanPath = image.replace(/^\/+/, "");
+
+        if (cleanPath.startsWith("storage/")) {
+            return `${BASE_URL}/${cleanPath}`;
+        }
+
+        return `${BASE_URL}/storage/${cleanPath}`;
+    };
+
+    const imageUrl =
+        getImageUrl(product.images?.[0]) ||
+        getImageUrl(product);
+
+    console.log("FINAL IMAGE URL:", imageUrl);
 
     return (
         <article className="group min-w-0">
