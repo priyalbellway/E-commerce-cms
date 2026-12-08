@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\BrandController;
 use App\Http\Controllers\Api\SubcategoryController;
 use App\Http\Controllers\Api\SubcategoryGroupController;
+use App\Http\Controllers\Api\CartController;
 
 // PUBLIC AUTH ROUTES
 Route::post('/register', [AuthController::class, 'register']);
@@ -39,6 +40,13 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::get('/user', [AuthController::class, 'profile']);
     Route::post('/logout', [AuthController::class, 'logout']);
+
+    // CART ROUTES
+Route::post('/cart/add', [CartController::class, 'addToCart']);
+Route::get('/cart', [CartController::class, 'getCart']);
+Route::put('/cart/update/{id}', [CartController::class, 'updateCart']);
+Route::delete('/cart/remove/{id}', [CartController::class, 'removeCartItem']);
+Route::delete('/cart/clear',[CartController::class, 'clearCart']);
 
     // Brand Routes
 Route::middleware('permission:manage-brands')->group(function () {

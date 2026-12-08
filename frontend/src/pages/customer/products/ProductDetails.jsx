@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useNavigate, useLocation } from "react-router-dom";
 import {
     ShoppingBag,
     ArrowLeft,
@@ -13,22 +13,54 @@ import {
 
 import Navbar from "../components/Navbar";
 import { getProductById } from "../../../services/productService";
+import { addToCart, getCart } from "../../../services/cartService";
 
 function ProductDetails() {
     const { id } = useParams();
-
+    const location = useLocation();
     const [product, setProduct] = useState(null);
     const [selectedVariant, setSelectedVariant] = useState(null);
     const [selectedImageIndex, setSelectedImageIndex] = useState(0);
     const [quantity, setQuantity] = useState(1);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
+    const [cartLoading, setCartLoading] = useState(false);
+    const [cartItems, setCartItems] = useState([]);
+    const [cartMessage, setCartMessage] = useState("");
+    const [cartError, setCartError] = useState("");
+    const navigate = useNavigate();
 
     // Reset page scroll
     useEffect(() => {
         window.scrollTo(0, 0);
         document.documentElement.scrollTop = 0;
         document.body.scrollTop = 0;
+    }, [id]);
+
+    // Fetch the logged-in customer's cart.
+    // Guests receive 401; in that case, keep the cart empty.
+    useEffect(() => {
+        let cancelled = false;
+
+        const fetchCart = async () => {
+            try {
+                const response = await getCart();
+
+                if (!cancelled) {
+                    setCartItems(response?.data?.data || []);
+                }
+            } catch {
+                if (!cancelled) {
+                    setCartItems([]);
+                }
+            }
+        };
+
+        fetchCart();
+
+        return () => {
+            cancelled = true;
+        };
     }, [id]);
 
     const API_URL = (
@@ -39,29 +71,43 @@ function ProductDetails() {
     const BASE_URL = API_URL.replace(/\/api\/?$/, "");
 
     // Generate image URL
-    const getImageUrl = (item) => {
-        const image =
-            item?.image_url ||
-            item?.image ||
-            item?.thumbnail;
+const getImageUrl = (item) => {
+    const image =
+        typeof item === "string"
+            ? item
+            : item?.image_url ||
+              item?.image ||
+              item?.thumbnail;
 
-        if (!image) return null;
 
-        if (/^https?:\/\//i.test(image)) {
-            return image;
-        }
 
-        const cleanPath = image.replace(/^\/+/, "");
+    if (!image) return null;
 
-        if (cleanPath.startsWith("storage/")) {
-            return `${BASE_URL}/${cleanPath}`;
-        }
+    if (/^https?:\/\//i.test(image)) {
+        return image;
+    }
 
-        return `${BASE_URL}/storage/${cleanPath}`;
-    };
+    const cleanPath = image.replace(/^\/+/, "");
+
+    if (cleanPath.startsWith("storage/")) {
+        return `${BASE_URL}/${cleanPath}`;
+    }
+
+    return `${BASE_URL}/storage/${cleanPath}`;
+};
+    // Check whether a variant is active
+const isVariantActive = (variant) => {
+    return (
+        variant.status === true ||
+        variant.status === 1 ||
+        variant.status === "1"
+    );
+};
 
     // Fetch product details
     useEffect(() => {
+        let cancelled = false;
+
         const fetchProduct = async () => {
             try {
                 setLoading(true);
@@ -74,42 +120,94 @@ function ProductDetails() {
                     response?.data ||
                     response;
 
-                console.log("PRODUCT DETAILS:", productData);
+                console.log("PRODUCT PRIMARY IMAGE:", productData.image);
+console.log("PRODUCT IMAGE URL:", productData.image_url);
+console.log("PRODUCT IMAGES:", productData.images);
+console.log("FULL PRODUCT DATA:", productData);
+
+console.log(
+    "PRODUCT IMAGES DETAILS:",
+    JSON.stringify(productData.images, null, 2)
+);
 
                 if (!productData?.id) {
                     throw new Error("Product not found");
                 }
 
+                if (cancelled) return;
+
                 setProduct(productData);
 
-                // Initially show parent product, not a variant
-                setSelectedVariant(null);
-                setSelectedImageIndex(0);
-                setQuantity(1);
+                // Restore product/variant selection after login.
+                const restoreSelection = location.state?.restoreCartSelection;
 
+                if (restoreSelection) {
+                    const restoredVariant = restoreSelection.product_variant_id
+                        ? productData.variants?.find(
+                            (variant) =>
+                                Number(variant.id) ===
+                                Number(restoreSelection.product_variant_id)
+                        ) || null
+                        : null;
+
+                    setSelectedVariant(restoredVariant);
+                    setSelectedImageIndex(0);
+                    setQuantity(Math.max(1, Number(restoreSelection.quantity) || 1));
+
+                    if (location.state?.cartAdded) {
+                        setCartMessage("Product added to cart successfully.");
+                    }
+
+                    if (location.state?.cartError) {
+                        setCartError(location.state.cartError);
+                    }
+                } else {
+                    setSelectedVariant(null);
+                    setSelectedImageIndex(0);
+                    setQuantity(1);
+                    setCartMessage("");
+                    setCartError("");
+                }
             } catch (err) {
-                console.error("Product Details Error:", err);
-                setError("Unable to load product details.");
+                if (!cancelled) {
+                    console.error("Product Details Error:", err);
+                    setError("Unable to load product details.");
+                }
             } finally {
-                setLoading(false);
+                if (!cancelled) {
+                    setLoading(false);
+                }
             }
         };
 
         fetchProduct();
-    }, [id]);
 
-    // Current gallery:
-    // Selected variant images OR parent product images
-    const galleryImages =
-        selectedVariant?.images?.length > 0
-            ? selectedVariant.images
-            : product?.images || [];
+        return () => {
+            cancelled = true;
+        };
+    }, [id, location.state]);
 
-    // Current main image
-    const imageUrl =
-        galleryImages.length > 0
-            ? getImageUrl(galleryImages[selectedImageIndex])
-            : getImageUrl(product);
+
+ // Parent product images
+const parentImages = product?.images || [];
+
+// Sort parent images: primary image first
+const sortedParentImages = [...parentImages].sort(
+    (a, b) => Number(b.is_primary) - Number(a.is_primary)
+);
+
+const galleryImages = selectedVariant
+    ? (selectedVariant.images || [])
+    : (product?.images || []);
+
+const imageUrl =
+    galleryImages.length > 0
+        ? getImageUrl(galleryImages[selectedImageIndex])
+        : getImageUrl(product);
+
+        console.log("FINAL IMAGE URL:", imageUrl);
+console.log("GALLERY IMAGES:", galleryImages);
+
 
     // Current price information
     const currentPrice = Number(
@@ -124,10 +222,54 @@ function ProductDetails() {
         selectedVariant?.discount ?? product?.discount ?? 0
     );
 
-    // Current stock
-    const stock = Number(
-        selectedVariant?.stock ?? product?.stock ?? 0
-    );
+    // Quantity of a product/variant already present in this customer's cart.
+    const getCartQuantity = (variantId = null) => {
+        return cartItems.reduce((total, item) => {
+            const sameProduct =
+                Number(item.product_id) === Number(product?.id);
+
+            const itemVariantId = item.product_variant_id ?? null;
+
+            const sameVariant =
+                variantId === null
+                    ? itemVariantId === null
+                    : Number(itemVariantId) === Number(variantId);
+
+            return sameProduct && sameVariant
+                ? total + Number(item.quantity || 0)
+                : total;
+        }, 0);
+    };
+
+    // Parent product and each variant have independent stock.
+    const stock = selectedVariant
+        ? Number(selectedVariant.stock ?? 0)
+        : Number(product?.stock ?? 0);
+
+    const cartQuantity = getCartQuantity(selectedVariant?.id ?? null);
+
+    // Remaining quantity available for this customer to add.
+    const remainingStock = Math.max(0, stock - cartQuantity);
+
+    // Used by variant cards so each card shows its own remaining stock.
+    const getRemainingVariantStock = (variant) => {
+        const variantStock = Number(variant.stock ?? 0);
+        const variantCartQuantity = getCartQuantity(variant.id);
+
+        return Math.max(0, variantStock - variantCartQuantity);
+    };
+
+    // Keep the selected quantity within the latest available quantity.
+    useEffect(() => {
+        if (remainingStock <= 0) {
+            if (quantity !== 1) setQuantity(1);
+            return;
+        }
+
+        if (quantity > remainingStock) {
+            setQuantity(remainingStock);
+        }
+    }, [remainingStock, quantity]);
 
     // Change gallery image
     const nextImage = () => {
@@ -148,18 +290,72 @@ function ProductDetails() {
     };
 
     // Select variant
-    const handleVariantSelect = (variant) => {
-        if (!variant.status) return;
+const handleVariantSelect = (variant) => {
+    if (!isVariantActive(variant)) return;
 
-        setSelectedVariant(variant);
-        setSelectedImageIndex(0);
-        setQuantity(1);
-    };
+    setSelectedVariant(variant);
+    setSelectedImageIndex(0);
+    setQuantity(1);
+
+    // Clear messages belonging to the previously selected item.
+    setCartMessage("");
+    setCartError("");
+};
+     
+
+const handleAddToCart = async () => {
+    if (!product || remainingStock <= 0 || quantity > remainingStock) {
+        return;
+    }
+
+    try {
+        setCartLoading(true);
+        setCartMessage("");
+        setCartError("");
+
+        const response = await addToCart({
+            product_id: product.id,
+            product_variant_id: selectedVariant?.id ?? null,
+            quantity,
+        });
+
+        setCartMessage(
+            response?.data?.message || "Product added to cart successfully."
+        );
+
+        // Refresh cart so remaining stock updates immediately.
+        try {
+            const cartResponse = await getCart();
+            setCartItems(cartResponse?.data?.data || []);
+        } catch (refreshError) {
+            console.error("Cart refresh error:", refreshError);
+        }
+    } catch (error) {
+        if (error?.response?.status === 401) {
+            navigate("/login", {
+                state: {
+                    from: `/products/${id}`,
+                    message: "Please login to add products to your cart.",
+                    pendingCart: {
+                        product_id: product.id,
+                        product_variant_id: selectedVariant?.id ?? null,
+                        quantity,
+                    },
+                },
+            });
+        } else {
+             setCartError("Unable to add this product to cart.");
+        }
+    } finally {
+        setCartLoading(false);
+    }
+};
+
 
     // Quantity controls
     const increaseQuantity = () => {
         setQuantity((previous) =>
-            Math.min(previous + 1, stock)
+            Math.min(previous + 1, remainingStock)
         );
     };
 
@@ -315,6 +511,8 @@ function ProductDetails() {
                 setSelectedVariant(null);
                 setSelectedImageIndex(0);
                 setQuantity(1);
+                setCartMessage("");
+                setCartError("");
             }}
             className={`w-[105px] overflow-hidden border text-left transition ${
                 !selectedVariant
@@ -322,19 +520,30 @@ function ProductDetails() {
                     : "border-white/10 hover:border-[#c9a96e]/60"
             }`}
         >
-            <div className="h-[110px] bg-[#191a19]">
-                {getImageUrl(product.images?.[0]) || getImageUrl(product) ? (
-                    <img
-                        src={getImageUrl(product.images?.[0]) || getImageUrl(product)}
-                        alt="Golden Watch"
-                        className="h-full w-full object-cover"
-                    />
-                ) : (
-                    <div className="flex h-full items-center justify-center text-[10px] text-gray-500">
-                        No Image
-                    </div>
-                )}
-            </div>
+            
+<div className="h-[110px] bg-[#191a19]">
+    {getImageUrl(
+        sortedParentImages?.[0] ||
+        product?.image_url ||
+        product?.image
+    ) ? (
+        <img
+            src={getImageUrl(
+                sortedParentImages?.[0] ||
+                product?.image_url ||
+                product?.image
+            )}
+            alt={product?.name || "Product"}
+            className="h-full w-full object-cover"
+        />
+    ) : (
+        <div className="flex h-full items-center justify-center text-[10px] text-gray-500">
+            No Image
+        </div>
+    )}
+</div>
+
+
 
             <div className="px-2 py-3">
                 <p className={`text-[11px] font-medium ${
@@ -353,63 +562,79 @@ function ProductDetails() {
             </div>
         </button>
 
-        {/* OTHER VARIANTS */}
-        {product.variants?.map((variant) => {
+        
+            {/* OTHER VARIANTS */}
+{product.variants?.map((variant) => {
+    const variantImage = getImageUrl(variant.images?.[0]);
 
-            const variantImage =
-                getImageUrl(variant.images?.[0]);
+    const isSelected = selectedVariant?.id === variant.id;
 
-            const isSelected =
-                selectedVariant?.id === variant.id;
+    const isActive = isVariantActive(variant);
+    const variantRemainingStock = getRemainingVariantStock(variant);
+    const hasStock = variantRemainingStock > 0;
 
-            return (
-                <button
-                    key={variant.id}
-                    type="button"
-                    disabled={!variant.status}
-                    onClick={() => handleVariantSelect(variant)}
-                    className={`w-[105px] overflow-hidden border text-left transition ${
+    return (
+        <button
+            key={variant.id}
+            type="button"
+            disabled={!isActive}
+            onClick={() => handleVariantSelect(variant)}
+            className={`w-[105px] overflow-hidden border text-left transition ${
+                isSelected
+                    ? "border-[#c9a96e] bg-[#c9a96e]/10"
+                    : "border-white/10 hover:border-[#c9a96e]/60"
+            } ${
+                !isActive
+                    ? "cursor-not-allowed opacity-40"
+                    : "cursor-pointer"
+            }`}
+        >
+            <div className="h-[110px] bg-[#191a19]">
+                {variantImage ? (
+                    <img
+                        src={variantImage}
+                        alt={variant.color || "Product variant"}
+                        className="h-full w-full object-cover"
+                    />
+                ) : (
+                    <div className="flex h-full items-center justify-center text-[10px] text-gray-500">
+                        No Image
+                    </div>
+                )}
+            </div>
+
+            <div className="px-2 py-3">
+                <p
+                    className={`text-[11px] font-medium ${
                         isSelected
-                            ? "border-[#c9a96e] bg-[#c9a96e]/10"
-                            : "border-white/10 hover:border-[#c9a96e]/60"
-                    } ${
-                        !variant.status
-                            ? "cursor-not-allowed opacity-40"
-                            : ""
+                            ? "text-[#c9a96e]"
+                            : "text-white"
                     }`}
                 >
-                    <div className="h-[110px] bg-[#191a19]">
-                        {variantImage ? (
-                            <img
-                                src={variantImage}
-                                alt={variant.color || "Product variant"}
-                                className="h-full w-full object-cover"
-                            />
-                        ) : (
-                            <div className="flex h-full items-center justify-center text-[10px] text-gray-500">
-                                No Image
-                            </div>
-                        )}
-                    </div>
+                    {variant.color || "Standard"}
+                </p>
 
-                    <div className="px-2 py-3">
-                        <p className={`text-[11px] font-medium ${
-                            isSelected
-                                ? "text-[#c9a96e]"
-                                : "text-white"
-                        }`}>
-                            {variant.color || "Standard"}
-                        </p>
+                {!hasStock && (
+                    <p className="mt-2 text-[9px] text-red-400">
+                        Out of Stock
+                    </p>
+                )}
 
-                        {isSelected && (
-                            <p className="mt-2 text-[8px] tracking-wider text-[#c9a96e]">
-                                SELECTED
-                            </p>
-                        )}
-                    </div>
-                </button>
-            );
-        })}
+                {!isActive && (
+                    <p className="mt-2 text-[9px] text-red-400">
+                        Unavailable
+                    </p>
+                )}
+
+                {isSelected && (
+                    <p className="mt-2 text-[8px] tracking-wider text-[#c9a96e]">
+                        SELECTED
+                    </p>
+                )}
+            </div>
+        </button>
+    );
+})}
 
     </div>
 </div>
@@ -490,81 +715,93 @@ function ProductDetails() {
 
                             </div>
 
-                            {/* STOCK */}
-                            <div className="mt-6 flex items-center gap-2">
+                            
+{/* STOCK */}
+<div className="mt-6 flex items-center gap-2">
+    {remainingStock > 0 ? (
+        <>
+            <CheckCircle
+                size={15}
+                className="text-green-500"
+            />
 
-                                {stock > 0 ? (
+            <span className="text-[11px] text-[#aaa9a2]">
+                In Stock ({remainingStock} available)
+            </span>
+        </>
+    ) : (
+        <span className="text-[11px] text-red-400">
+            Out of Stock
+        </span>
+    )}
+</div>
 
-                                    <>
-                                        <CheckCircle
-                                            size={15}
-                                            className="text-green-500"
-                                        />
+{/* QUANTITY */}
+{remainingStock > 0 && (
+    <div className="mt-6">
 
-                                        <span className="text-[11px] text-[#aaa9a2]">
-                                            In Stock ({stock} available)
-                                        </span>
-                                    </>
+        <p className="mb-2 text-[9px] tracking-[2px] text-[#898982]">
+            QUANTITY
+        </p>
 
-                                ) : (
+        <div className="flex w-fit items-center border border-[#353630]">
 
-                                    <span className="text-[11px] text-red-400">
-                                        Currently Out of Stock
-                                    </span>
+            <button
+                type="button"
+                onClick={decreaseQuantity}
+                disabled={quantity <= 1}
+                className="p-3 text-[#c9a96e] hover:bg-[#292a27] disabled:opacity-30"
+            >
+                <Minus size={13} />
+            </button>
 
-                                )}
+            <span className="min-w-10 text-center text-xs">
+                {quantity}
+            </span>
 
-                            </div>
+            <button
+                type="button"
+                onClick={increaseQuantity}
+                disabled={quantity >= remainingStock}
+                className="p-3 text-[#c9a96e] hover:bg-[#292a27] disabled:opacity-30"
+            >
+                <Plus size={13} />
+            </button>
 
-                            {/* QUANTITY */}
-                            {stock > 0 && (
+        </div>
 
-                                <div className="mt-6">
+    </div>
+)}
+                            
 
-                                    <p className="mb-2 text-[9px] tracking-[2px] text-[#898982]">
-                                        QUANTITY
-                                    </p>
+{/* ADD TO CART */}
+<button
+    type="button"
+    onClick={handleAddToCart}
+    disabled={remainingStock <= 0 || cartLoading}
+    className="mt-7 flex w-full max-w-[360px] items-center justify-center gap-2 bg-[#c9a96e] px-5 py-4 text-[10px] font-semibold tracking-[2px] text-[#101113] transition hover:bg-[#e0c18c] disabled:cursor-not-allowed disabled:opacity-40"
+>
+    <ShoppingBag size={15} />
 
-                                    <div className="flex w-fit items-center border border-[#353630]">
+    {remainingStock <= 0
+        ? "OUT OF STOCK"
+        : cartLoading
+            ? "ADDING..."
+            : "ADD TO CART"}
+</button>
 
-                                        <button
-                                            type="button"
-                                            onClick={decreaseQuantity}
-                                            disabled={quantity <= 1}
-                                            className="p-3 text-[#c9a96e] hover:bg-[#292a27] disabled:opacity-30"
-                                        >
-                                            <Minus size={13} />
-                                        </button>
+{cartMessage && (
+    <p className="mt-3 text-sm text-green-400">
+        {cartMessage}
+    </p>
+)}
 
-                                        <span className="min-w-10 text-center text-xs">
-                                            {quantity}
-                                        </span>
+{cartError && (
+    <p className="mt-3 text-sm text-red-400">
+        {cartError}
+    </p>
+)}
 
-                                        <button
-                                            type="button"
-                                            onClick={increaseQuantity}
-                                            disabled={quantity >= stock}
-                                            className="p-3 text-[#c9a96e] hover:bg-[#292a27] disabled:opacity-30"
-                                        >
-                                            <Plus size={13} />
-                                        </button>
-
-                                    </div>
-
-                                </div>
-
-                            )}
-
-                            {/* ADD TO CART */}
-                            <button
-                                type="button"
-                                disabled={stock <= 0}
-                                title="Cart functionality will be connected in the next step"
-                                className="mt-7 flex w-full max-w-[360px] items-center justify-center gap-2 bg-[#c9a96e] px-5 py-4 text-[10px] font-semibold tracking-[2px] text-[#101113] transition hover:bg-[#e0c18c] disabled:cursor-not-allowed disabled:opacity-40"
-                            >
-                                <ShoppingBag size={15} />
-                                ADD TO CART
-                            </button>
 
                             {/* CONTINUE SHOPPING */}
                             <Link

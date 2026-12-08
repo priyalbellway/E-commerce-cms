@@ -1,12 +1,14 @@
 
 import { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, useLocation, Link } from "react-router-dom";
 import api from "../../../services/api";
 import { useAuth } from "../../../context/AuthContext";
+import { addToCart } from "../../../services/cartService";
 
 function Login() {
     const navigate = useNavigate();
     const { login } = useAuth();
+    const location = useLocation();
 
     const [formData, setFormData] = useState({
         email: "",
@@ -31,53 +33,79 @@ function Login() {
             `${import.meta.env.VITE_BACKEND_URL}/auth/google/redirect`;
     };
 
-    const handleSubmit = async (e) => {
-        e.preventDefault();
+        
+const handleSubmit = async (e) => {
+    e.preventDefault();
 
-        setError("");
-        setLoading(true);
+    setError("");
+    setLoading(true);
 
-        try {
-            const response = await api.post("/login", formData);
+    try {
+        const response = await api.post("/login", formData);
 
-            const { token, user } = response.data;
+        const { token, user } = response.data;
 
-            if (!token || !user) {
-                throw new Error("Invalid login response from server.");
-            }
-
-            const roles = user.roles || [];
-
-            const isCustomer = roles.length === 0 ||
-                roles.some((role) => {
-                    const roleName =
-                        typeof role === "string" ? role : role.name;
-
-                    return roleName?.toLowerCase() === "user";
-                });
-
-            if (!isCustomer) {
-                setError(
-                    "Admin and staff accounts cannot access customer login. Please use the Admin Login page."
-                );
-                return;
-            }
-
-            login(user, token, "customer");
-
-            navigate("/home", { replace: true });
-
-        } catch (err) {
-            setError(
-                err.response?.data?.message ||
-                err.message ||
-                "Unable to login. Please try again."
-            );
-
-        } finally {
-            setLoading(false);
+        if (!token || !user) {
+            throw new Error("Invalid login response from server.");
         }
-    };
+
+        const roles = user.roles || [];
+
+        const isCustomer =
+            roles.length === 0 ||
+            roles.some((role) => {
+                const roleName =
+                    typeof role === "string" ? role : role.name;
+
+                return roleName?.toLowerCase() === "user";
+            });
+
+        if (!isCustomer) {
+            setError(
+                "Admin and staff accounts cannot access customer login. Please use the Admin Login page."
+            );
+            return;
+        }
+
+        // Login successful
+        login(user, token, "customer");
+
+        let cartAdded = false;
+        let cartError = "";
+
+        // Try adding pending product to cart separately
+        if (location.state?.pendingCart) {
+            try {
+                await addToCart(location.state.pendingCart);
+                cartAdded = true;
+            } catch (err) {
+                cartError =
+                    err.response?.data?.message ||
+                    "Unable to add this product to cart.";
+            }
+        }
+
+        // Always navigate after successful login
+        navigate(location.state?.from || "/home", {
+            replace: true,
+            state: {
+                restoreCartSelection: location.state?.pendingCart || null,
+                cartAdded,
+                cartError,
+            },
+        });
+
+    } catch (err) {
+        setError(
+            err.response?.data?.message ||
+            err.message ||
+            "Unable to login. Please try again."
+        );
+    } finally {
+        setLoading(false);
+    }
+};
+
 
     return (
         <div className="relative flex min-h-screen w-full items-stretch bg-[#101113] font-['DM_Sans']">
@@ -141,6 +169,12 @@ function Login() {
                             </p>
 
                         </div>
+
+                        {location.state?.message && (
+    <div className="mb-5 rounded-lg border border-[#C9A96E]/30 bg-[#C9A96E]/10 px-4 py-3 text-[13px] text-[#E8D5AE]">
+        {location.state.message}
+    </div>
+)}
 
                         {/* ERROR MESSAGE */}
                         {error && (

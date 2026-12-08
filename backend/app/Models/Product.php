@@ -56,5 +56,10 @@ public function images(): HasMany
         ->whereNull('product_variant_id');
 }
 
+// Product has many cart items
+public function cartItems(): HasMany
+{
+    return $this->hasMany(CartItem::class);
+}
 
 }

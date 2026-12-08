@@ -38,22 +38,28 @@ function CategoryProducts() {
 
     const BASE_URL = API_URL.replace(/\/api\/?$/, "");
 
-    // Get product image URL
-    const getImageUrl = (image) => {
-        if (!image) return null;
+     const getImageUrl = (item) => {
+    const image =
+        typeof item === "string"
+            ? item
+            : item?.image_url ||
+              item?.image ||
+              item?.thumbnail;
 
-        if (/^https?:\/\//i.test(image)) {
-            return image;
-        }
+    if (!image) return null;
 
-        const cleanPath = image.replace(/^\/+/, "");
+    if (/^https?:\/\//i.test(image)) {
+        return image;
+    }
 
-        if (cleanPath.startsWith("storage/")) {
-            return `${BASE_URL}/${cleanPath}`;
-        }
+    const cleanPath = image.replace(/^\/+/, "");
 
-        return `${BASE_URL}/storage/${cleanPath}`;
-    };
+    if (cleanPath.startsWith("storage/")) {
+        return `${BASE_URL}/${cleanPath}`;
+    }
+
+    return `${BASE_URL}/storage/${cleanPath}`;
+};
 
     // Fetch category and category-wise products
     useEffect(() => {
@@ -160,9 +166,26 @@ function CategoryProducts() {
 
                         {products.map((product) => {
 
-                            const imageUrl = getImageUrl(
-                                product.image_url || product.image
-                            );
+                            const parentImages = product.images || [];
+
+const variantImages = (product.variants || []).flatMap(
+    (variant) => variant.images || []
+);
+
+const sortedImages = [
+    ...parentImages,
+    ...variantImages,
+].sort((a, b) => {
+    if (a.is_primary && !b.is_primary) return -1;
+    if (!a.is_primary && b.is_primary) return 1;
+    return (a.sort_order || 0) - (b.sort_order || 0);
+});
+
+const imageUrl = getImageUrl(
+    sortedImages[0] ||
+    product.image_url ||
+    product.image
+);
 
                             return (
                                 <Link

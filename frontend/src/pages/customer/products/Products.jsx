@@ -6,14 +6,14 @@ import { ShoppingBag, SlidersHorizontal } from "lucide-react";
 import Navbar from "../components/Navbar";
 import { getProducts } from "../../../services/productService";
 
-    
 function Products() {
     const [searchParams] = useSearchParams();
 
-const categoryId = searchParams.get("category_id");
-const groupId = searchParams.get("subcategory_group_id");
-const subcategoryId = searchParams.get("subcategory_id");
-const searchQuery = searchParams.get("search");
+    const categoryId = searchParams.get("category_id");
+    const groupId = searchParams.get("subcategory_group_id");
+    const subcategoryId = searchParams.get("subcategory_id");
+    const searchQuery = searchParams.get("search");
+
     const [products, setProducts] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -26,41 +26,65 @@ const searchQuery = searchParams.get("search");
 
     const BASE_URL = API_URL.replace(/\/api\/?$/, "");
 
-    
-// Get product image
-const getImageUrl = (product) => {
-    const image =
-        product?.images?.[0]?.image_url ||
-        product?.images?.[0]?.image ||
-        product?.image_url ||
-        product?.image ||
-        product?.thumbnail;
+    // Get product image
+    const getImageUrl = (product) => {
+        const image =
+            product?.images?.[0]?.image_url ||
+            product?.images?.[0]?.image ||
+            product?.image_url ||
+            product?.image ||
+            product?.thumbnail;
 
-    if (!image) return null;
+        if (!image) return null;
 
-    if (/^https?:\/\//i.test(image)) {
-        return image;
-    }
+        if (/^https?:\/\//i.test(image)) {
+            return image;
+        }
 
-    const cleanPath = image.replace(/^\/+/, "");
+        const cleanPath = image.replace(/^\/+/, "");
 
-    if (cleanPath.startsWith("storage/")) {
-        return `${BASE_URL}/${cleanPath}`;
-    }
+        if (cleanPath.startsWith("storage/")) {
+            return `${BASE_URL}/${cleanPath}`;
+        }
 
-    return `${BASE_URL}/storage/${cleanPath}`;
-};
+        return `${BASE_URL}/storage/${cleanPath}`;
+    };
 
+    // Get product pricing details
+    const getProductPricing = (product) => {
+        const sellingPrice = Number(product?.price || 0);
+
+        const mrp = Number(
+            product?.mrp ??
+            product?.original_price ??
+            sellingPrice
+        );
+
+        const discount =
+            mrp > sellingPrice && mrp > 0
+                ? Math.round(((mrp - sellingPrice) / mrp) * 100)
+                : 0;
+
+        return {
+            mrp,
+            sellingPrice,
+            discount,
+        };
+    };
+
+    // Format price
+    const formatPrice = (price) => {
+        return Number(price || 0).toLocaleString("en-IN");
+    };
 
     // Fetch products
     useEffect(() => {
-
         window.scrollTo({
-        top: 0,
-        left: 0,
-        behavior: "auto"
-    });
-    
+            top: 0,
+            left: 0,
+            behavior: "auto",
+        });
+
         const fetchProducts = async () => {
             try {
                 setLoading(true);
@@ -86,63 +110,63 @@ const getImageUrl = (product) => {
         fetchProducts();
     }, []);
 
-     // Filter products based on Navbar selection
-const filteredProducts = products.filter((product) => {
+    // Filter products based on Navbar selection
+    const filteredProducts = products.filter((product) => {
 
-    // Main Category filter
-    if (
-        categoryId &&
-        Number(product.category_id) !== Number(categoryId)
-    ) {
-        return false;
-    }
-
-    // Subcategory Group filter
-    if (
-        groupId &&
-        Number(product.subcategory_group_id) !== Number(groupId)
-    ) {
-        return false;
-    }
-
-    // Subcategory filter
-    if (
-        subcategoryId &&
-        Number(product.subcategory_id) !== Number(subcategoryId)
-    ) {
-        return false;
-    }
-
-    // Search filter
-    if (searchQuery) {
-        const productName = (product.name || "").toLowerCase();
-        const query = searchQuery.toLowerCase();
-
-        if (!productName.includes(query)) {
+        // Main Category filter
+        if (
+            categoryId &&
+            Number(product.category_id) !== Number(categoryId)
+        ) {
             return false;
         }
-    }
 
-    return true;
-});
+        // Subcategory Group filter
+        if (
+            groupId &&
+            Number(product.subcategory_group_id) !== Number(groupId)
+        ) {
+            return false;
+        }
 
-// Sort filtered products
-const sortedProducts = [...filteredProducts].sort((a, b) => {
+        // Subcategory filter
+        if (
+            subcategoryId &&
+            Number(product.subcategory_id) !== Number(subcategoryId)
+        ) {
+            return false;
+        }
 
-    if (sortBy === "price-low") {
-        return Number(a.price) - Number(b.price);
-    }
+        // Search filter
+        if (searchQuery) {
+            const productName = (product.name || "").toLowerCase();
+            const query = searchQuery.toLowerCase();
 
-    if (sortBy === "price-high") {
-        return Number(b.price) - Number(a.price);
-    }
+            if (!productName.includes(query)) {
+                return false;
+            }
+        }
 
-    if (sortBy === "name") {
-        return (a.name || "").localeCompare(b.name || "");
-    }
+        return true;
+    });
 
-    return 0;
-});
+    // Sort filtered products
+    const sortedProducts = [...filteredProducts].sort((a, b) => {
+
+        if (sortBy === "price-low") {
+            return Number(a.price) - Number(b.price);
+        }
+
+        if (sortBy === "price-high") {
+            return Number(b.price) - Number(a.price);
+        }
+
+        if (sortBy === "name") {
+            return (a.name || "").localeCompare(b.name || "");
+        }
+
+        return 0;
+    });
 
     return (
         <div className="min-h-screen bg-[#101113] font-sans text-[#f4f1e9]">
@@ -152,7 +176,7 @@ const sortedProducts = [...filteredProducts].sort((a, b) => {
             {/* MAIN PRODUCTS CONTAINER */}
             <main className="mx-auto w-full max-w-[1600px] px-5 pt-20 pb-12 sm:px-8 lg:px-12 xl:px-16">
 
-                {/* SORT SECTION - RIGHT SIDE */}
+                {/* SORT SECTION */}
                 <div className="mb-4 flex justify-end py-2">
                     <div className="flex items-center gap-3">
 
@@ -181,6 +205,7 @@ const sortedProducts = [...filteredProducts].sort((a, b) => {
 
                 {/* PRODUCT COUNT */}
                 <div className="mb-6 flex items-center justify-between border-b border-[#292a27] pb-4">
+
                     <p className="text-xs text-[#898982]">
                         Showing{" "}
                         <span className="text-[#f4f1e9]">
@@ -195,6 +220,7 @@ const sortedProducts = [...filteredProducts].sort((a, b) => {
                     >
                         EXPLORE CATEGORIES →
                     </Link>
+
                 </div>
 
                 {/* LOADING */}
@@ -218,6 +244,7 @@ const sortedProducts = [...filteredProducts].sort((a, b) => {
                 ) : sortedProducts.length === 0 ? (
 
                     <div className="border border-[#353630] py-24 text-center">
+
                         <ShoppingBag
                             size={35}
                             className="mx-auto text-[#c9a96e]"
@@ -226,6 +253,7 @@ const sortedProducts = [...filteredProducts].sort((a, b) => {
                         <h2 className="mt-5 font-serif text-2xl">
                             No Products Available
                         </h2>
+
                     </div>
 
                 ) : (
@@ -234,7 +262,9 @@ const sortedProducts = [...filteredProducts].sort((a, b) => {
                     <div className="grid grid-cols-2 gap-x-4 gap-y-9 sm:grid-cols-3 sm:gap-x-5 lg:grid-cols-4 lg:gap-x-6 xl:grid-cols-5">
 
                         {sortedProducts.map((product) => {
+
                             const imageUrl = getImageUrl(product);
+                            const pricing = getProductPricing(product);
 
                             return (
                                 <article
@@ -274,6 +304,13 @@ const sortedProducts = [...filteredProducts].sort((a, b) => {
                                             NOVA
                                         </span>
 
+                                        {/* DISCOUNT LABEL */}
+                                        {pricing.discount > 0 && (
+                                            <span className="absolute right-2 top-2 bg-[#c9a96e] px-2 py-1.5 text-[9px] font-bold tracking-wide text-[#101113]">
+                                                {pricing.discount}% OFF
+                                            </span>
+                                        )}
+
                                     </Link>
 
                                     {/* PRODUCT INFORMATION */}
@@ -293,23 +330,50 @@ const sortedProducts = [...filteredProducts].sort((a, b) => {
                                                 "Discover this exclusive NOVA collection product."}
                                         </p>
 
-                                        <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#292a27] pt-3">
+                                        {/* PRODUCT PRICING */}
+                                        <div className="mt-3 border-t border-[#292a27] pt-3">
 
-                                            <span className="text-sm font-medium text-[#c9a96e]">
-                                                ₹{Number(product.price || 0).toLocaleString("en-IN")}
-                                            </span>
+                                            {/* MRP AND DISCOUNT */}
+                                            {pricing.discount > 0 && (
+                                                <div className="mb-1.5 flex flex-wrap items-center gap-2">
 
-                                            <button
-                                                type="button"
-                                                disabled
-                                                title="Cart functionality coming soon"
-                                                className="flex items-center gap-1 text-[9px] tracking-[1px] text-[#c9a96e] opacity-60"
-                                            >
-                                                <ShoppingBag size={13} />
-                                                <span className="hidden sm:inline">
-                                                    ADD TO CART
+                                                    <span className="text-[10px] text-[#898982]">
+                                                        MRP
+                                                    </span>
+
+                                                    <span className="text-xs text-[#898982] line-through">
+                                                        ₹{formatPrice(pricing.mrp)}
+                                                    </span>
+
+                                                    <span className="text-[10px] font-semibold text-[#c9a96e]">
+                                                        {pricing.discount}% OFF
+                                                    </span>
+
+                                                </div>
+                                            )}
+
+                                            {/* FINAL SELLING PRICE */}
+                                            <div className="flex flex-wrap items-center gap-2">
+
+                                                <span className="text-[10px] text-[#898982]">
+                                                    Price
                                                 </span>
-                                            </button>
+
+                                                <span className="text-sm font-semibold text-[#c9a96e]">
+                                                    ₹{formatPrice(pricing.sellingPrice)}
+                                                </span>
+
+                                            </div>
+
+                                            {/* SAVINGS */}
+                                            {pricing.discount > 0 && (
+                                                <p className="mt-1 text-[10px] text-green-400">
+                                                    You save ₹
+                                                    {formatPrice(
+                                                        pricing.mrp - pricing.sellingPrice
+                                                    )}
+                                                </p>
+                                            )}
 
                                         </div>
 
@@ -324,7 +388,7 @@ const sortedProducts = [...filteredProducts].sort((a, b) => {
 
             </main>
 
-           {/* FOOTER */}
+            {/* FOOTER */}
             <footer className="border-t border-[#292a27] bg-[#0c0d0d] px-6 pt-16 sm:px-10 lg:px-[10%]">
 
                 <div className="grid gap-12 pb-14 sm:grid-cols-2 lg:grid-cols-4">
@@ -352,6 +416,7 @@ const sortedProducts = [...filteredProducts].sort((a, b) => {
                         </h3>
 
                         <div className="flex flex-col gap-4 text-xs text-[#aaa9a2]">
+
                             <Link
                                 to="/"
                                 className="transition hover:text-[#c9a96e]"
@@ -372,6 +437,7 @@ const sortedProducts = [...filteredProducts].sort((a, b) => {
                             >
                                 Categories
                             </Link>
+
                         </div>
                     </div>
 
@@ -382,6 +448,7 @@ const sortedProducts = [...filteredProducts].sort((a, b) => {
                         </h3>
 
                         <div className="flex flex-col gap-4 text-xs text-[#aaa9a2]">
+
                             <Link
                                 to="/products"
                                 className="transition hover:text-[#c9a96e]"
@@ -402,6 +469,7 @@ const sortedProducts = [...filteredProducts].sort((a, b) => {
                             >
                                 Browse Categories
                             </Link>
+
                         </div>
                     </div>
 
@@ -412,6 +480,7 @@ const sortedProducts = [...filteredProducts].sort((a, b) => {
                         </h3>
 
                         <div className="flex flex-col gap-4 text-xs text-[#aaa9a2]">
+
                             <a
                                 href="mailto:support@nova.com"
                                 className="transition hover:text-[#c9a96e]"
@@ -427,8 +496,10 @@ const sortedProducts = [...filteredProducts].sort((a, b) => {
                             >
                                 Instagram ↗
                             </a>
+
                         </div>
                     </div>
+
                 </div>
 
                 {/* FOOTER BOTTOM */}
@@ -454,7 +525,9 @@ const sortedProducts = [...filteredProducts].sort((a, b) => {
                     >
                         BACK TO TOP ↑
                     </button>
+
                 </div>
+
             </footer>
 
         </div>

@@ -1,12 +1,19 @@
 
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Search, ChevronDown, X, ArrowRight } from "lucide-react";
+import {
+    Search,
+    ChevronDown,
+    X,
+    ArrowRight,
+    ShoppingBag,
+} from "lucide-react";
 
 import { useAuth } from "../../../context/AuthContext";
 import api from "../../../services/api";
 import { getProducts } from "../../../services/productService";
 import { getCategories } from "../../../services/categoryService";
+import { getCart } from "../../../services/cartService";
 
 function Navbar() {
     const { user, logout, isAuthenticated, authType } = useAuth();
@@ -16,6 +23,7 @@ function Navbar() {
         isAuthenticated && authType === "customer";
 
     const [profileOpen, setProfileOpen] = useState(false);
+    const [cartCount, setCartCount] = useState(0);
 
     const [categories, setCategories] = useState([]);
     const [activeCategory, setActiveCategory] = useState(null);
@@ -52,6 +60,39 @@ function Navbar() {
         fetchNavbarData();
     }, []);
 
+    // Fetch cart count
+    useEffect(() => {
+        const fetchCartCount = async () => {
+            if (!isCustomerAuthenticated) {
+                setCartCount(0);
+                return;
+            }
+
+            try {
+                const response = await getCart();
+                const items = response.data.data || [];
+
+                const totalQuantity = items.reduce(
+                    (total, item) => total + Number(item.quantity || 0),
+                    0
+                );
+
+                setCartCount(totalQuantity);
+            } catch (error) {
+                console.error("Navbar cart error:", error);
+                setCartCount(0);
+            }
+        };
+
+        fetchCartCount();
+
+        window.addEventListener("cartUpdated", fetchCartCount);
+
+        return () => {
+            window.removeEventListener("cartUpdated", fetchCartCount);
+        };
+    }, [isCustomerAuthenticated]);
+
     const activeCategories = categories.filter(
         (category) => category.status !== false
     );
@@ -67,7 +108,7 @@ function Navbar() {
         )
         .slice(0, 6);
 
-    // Toggle mega menu on click
+    // Toggle mega menu
     const handleCategoryClick = (category) => {
         setActiveCategory((previous) =>
             previous?.id === category.id ? null : category
@@ -111,6 +152,7 @@ function Navbar() {
             console.error("Logout error:", error);
         } finally {
             logout();
+            setCartCount(0);
             setProfileOpen(false);
             navigate("/login");
         }
@@ -168,7 +210,7 @@ function Navbar() {
                 </Link>
 
                 {/* RIGHT NAVIGATION */}
-                <div className="flex items-center gap-6 max-sm:gap-3">
+                <div className="flex items-center gap-5 max-sm:gap-3">
 
                     {/* SEARCH */}
                     <div className="relative max-sm:hidden">
@@ -236,6 +278,26 @@ function Navbar() {
                         )}
                     </div>
 
+                    {/* SHOPPING BAG */}
+                    <Link
+                        to="/cart"
+                        onClick={() => {
+                            closeMegaMenu();
+                            setProfileOpen(false);
+                            setSuggestionsOpen(false);
+                        }}
+                        aria-label={`Shopping bag, ${cartCount} items`}
+                        className="relative grid h-[40px] w-[40px] place-items-center rounded-full border border-[#343538] bg-[#1b1c1f] text-white transition-all duration-300 hover:border-[#c9a96e] hover:text-[#c9a96e]"
+                    >
+                        <ShoppingBag size={19} strokeWidth={1.6} />
+
+                        {cartCount > 0 && (
+                            <span className="absolute -right-1 -top-1 flex h-[19px] min-w-[19px] items-center justify-center rounded-full bg-[#c9a96e] px-1 text-[10px] font-bold text-[#101113]">
+                                {cartCount > 99 ? "99+" : cartCount}
+                            </span>
+                        )}
+                    </Link>
+
                     {/* PROFILE */}
                     <div className="relative">
                         <button
@@ -264,7 +326,7 @@ function Navbar() {
 
                         {/* PROFILE DROPDOWN */}
                         {profileOpen && (
-                            <div className="absolute right-0 top-[50px] z-[1200] min-w-[240px] rounded-sm border border-[#37383b] bg-[#1b1c1f] p-5 shadow-2xl animate-[fadeIn_0.2s_ease-out]">
+                            <div className="absolute right-0 top-[50px] z-[1200] min-w-[240px] rounded-sm border border-[#37383b] bg-[#1b1c1f] p-5 shadow-2xl">
                                 <p className="mb-4 text-[10px] tracking-[2px] text-[#c9a96e]">
                                     MY ACCOUNT
                                 </p>
@@ -275,6 +337,7 @@ function Navbar() {
                                             <strong className="text-sm text-white">
                                                 {user?.name}
                                             </strong>
+
                                             <span className="break-all text-[11px] text-[#999]">
                                                 {user?.email}
                                             </span>
@@ -340,7 +403,9 @@ function Navbar() {
 
                                 <h2 className="font-serif text-[23px] tracking-wide text-white">
                                     {activeCategory.name}
-                                    <span className="text-[#c9a96e]"> Collection</span>
+                                    <span className="text-[#c9a96e]">
+                                        {" "}Collection
+                                    </span>
                                 </h2>
                             </div>
 
