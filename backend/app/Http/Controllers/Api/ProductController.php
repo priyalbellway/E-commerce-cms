@@ -152,7 +152,9 @@ public function store(Request $request)
         'subcategory_id' => 'required|exists:subcategories,id',
 
         'name' => 'required|string|max:255',
-        'description' => 'nullable|string',
+'color' => 'nullable|string|max:100',
+'design' => 'nullable|string|max:100',
+'description' => 'nullable|string',
 
         'mrp' => 'required|numeric|min:0',
         'discount' => 'required|numeric|min:0|max:100',
@@ -291,8 +293,10 @@ public function store(Request $request)
             'subcategory_group_id' => 'sometimes|required|exists:subcategory_groups,id',
             'subcategory_id' => 'sometimes|required|exists:subcategories,id',
 
-            'name' => 'sometimes|required|string|max:255',
-            'description' => 'sometimes|nullable|string',
+             'name' => 'sometimes|required|string|max:255',
+'color' => 'sometimes|nullable|string|max:100',
+'design' => 'sometimes|nullable|string|max:100',
+'description' => 'sometimes|nullable|string',
 
             'mrp' => 'sometimes|required|numeric|min:0',
             'discount' => 'sometimes|required|numeric|min:0|max:100',

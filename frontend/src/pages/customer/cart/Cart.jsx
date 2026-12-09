@@ -221,6 +221,9 @@ const getImageUrl = (item) => {
                                 {cartItems.map((item) => {
                                     const imageUrl = getImageUrl(item);
 
+                                    const color = item.variant?.color || item.product?.color;
+const design = item.variant?.design || item.product?.design;
+
                                     const price = Number(
                                         item.variant?.price ??
                                         item.product?.price ??
@@ -260,17 +263,21 @@ const getImageUrl = (item) => {
                                                             {item.product?.name}
                                                         </h3>
 
-                                                        {item.variant && (
-                                                            <div className="mt-2 space-y-1 text-xs text-[#999]">
-                                                                <p>
-                                                                    Color: {item.variant.color}
-                                                                </p>
+                                                        {(color || design) && (
+    <div className="mt-2 space-y-1 text-xs text-[#999]">
+        {color && (
+            <p>
+                Color: {color}
+            </p>
+        )}
 
-                                                                <p>
-                                                                    Design: {item.variant.design}
-                                                                </p>
-                                                            </div>
-                                                        )}
+        {design && (
+            <p>
+                Design: {design}
+            </p>
+        )}
+    </div>
+)}
                                                     </div>
 
                                                     <p className="text-sm font-medium text-[#c9a96e]">

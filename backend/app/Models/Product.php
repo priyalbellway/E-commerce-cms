@@ -9,19 +9,21 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Product extends Model
 {
     protected $fillable = [
-        'brand_id',
-        'category_id',
-        'subcategory_group_id',
-        'subcategory_id',
-        'name',
-        'description',
-        'mrp',
-        'discount',
-        'price',
-        'stock',
-        'image',
-        'status',
-    ];
+    'brand_id',
+    'category_id',
+    'subcategory_group_id',
+    'subcategory_id',
+    'name',
+    'color',
+    'design',
+    'description',
+    'mrp',
+    'discount',
+    'price',
+    'stock',
+    'image',
+    'status',
+];
 
     public function brand(): BelongsTo
     {
