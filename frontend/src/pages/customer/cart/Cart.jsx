@@ -2,10 +2,21 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
+    ShoppingBag,
+    ArrowRight,
+    ArrowLeft,
+    Trash2,
+    Plus,
+    Minus,
+    Package,
+} from "lucide-react";
+
+import {
     getCart,
     updateCart,
     removeCartItem,
 } from "../../../services/cartService";
+
 import Navbar from "../components/Navbar";
 
 function Cart() {
@@ -48,43 +59,38 @@ function Cart() {
         return total + price * Number(item.quantity || 0);
     }, 0);
 
-     
-// Get product image
-const getImageUrl = (item) => {
-    // Selected variant image
-    const variantImage =
-        item.variant?.images?.find((image) => image.is_primary) ||
-        item.variant?.images?.[0];
+    // Get product image
+    const getImageUrl = (item) => {
+        const variantImage =
+            item.variant?.images?.find((image) => image.is_primary) ||
+            item.variant?.images?.[0];
 
-    // Parent product image
-    const productImage =
-        item.product?.images?.find((image) => image.is_primary) ||
-        item.product?.images?.[0];
+        const productImage =
+            item.product?.images?.find((image) => image.is_primary) ||
+            item.product?.images?.[0];
 
-    // Prefer variant image, otherwise parent image
-    const image =
-        variantImage?.image_url ||
-        variantImage?.image ||
-        productImage?.image_url ||
-        productImage?.image ||
-        item.product?.image_url ||
-        item.product?.image;
+        const image =
+            variantImage?.image_url ||
+            variantImage?.image ||
+            productImage?.image_url ||
+            productImage?.image ||
+            item.product?.image_url ||
+            item.product?.image;
 
-    if (!image) return null;
+        if (!image) return null;
 
-    if (/^https?:\/\//i.test(image)) {
-        return image;
-    }
+        if (/^https?:\/\//i.test(image)) {
+            return image;
+        }
 
-    const cleanPath = image.replace(/^\/+/, "");
+        const cleanPath = image.replace(/^\/+/, "");
 
-    if (cleanPath.startsWith("storage/")) {
-        return `${API_URL}/${cleanPath}`;
-    }
+        if (cleanPath.startsWith("storage/")) {
+            return `${API_URL}/${cleanPath}`;
+        }
 
-    return `${API_URL}/storage/${cleanPath}`;
-};
-
+        return `${API_URL}/storage/${cleanPath}`;
+    };
 
     // Update quantity
     const handleQuantityChange = async (item, newQuantity) => {
@@ -98,7 +104,6 @@ const getImageUrl = (item) => {
             });
 
             await fetchCart();
-
         } catch (error) {
             const message =
                 error.response?.data?.message ||
@@ -122,7 +127,6 @@ const getImageUrl = (item) => {
             await removeCartItem(id);
 
             await fetchCart();
-
         } catch (error) {
             alert(
                 error.response?.data?.message ||
@@ -133,12 +137,18 @@ const getImageUrl = (item) => {
         }
     };
 
+    // Loading screen
     if (loading) {
         return (
             <>
                 <Navbar />
-                <div className="min-h-screen bg-[#101113] pt-40 text-center text-[#c9a96e]">
-                    Loading your shopping bag...
+
+                <div className="min-h-screen bg-[#f8f7f4] px-5 pt-40 text-center sm:px-10">
+                    <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-[#e7e4dc] border-t-[#c9a96e]" />
+
+                    <p className="mt-5 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#a88952]">
+                        Loading your shopping bag...
+                    </p>
                 </div>
             </>
         );
@@ -148,293 +158,462 @@ const getImageUrl = (item) => {
         <>
             <Navbar />
 
-            <main className="min-h-screen bg-[#101113] px-[6%] pb-20 pt-32 text-white">
+            <main className="min-h-screen bg-[#f8f7f4] px-5 pb-20 pt-28 text-[#24231f] sm:px-10 lg:px-16 lg:pt-32 xl:px-20">
 
-                {/* PAGE HEADER */}
-                <div className="mb-10 border-b border-[#303134] pb-6">
-                    <p className="mb-3 text-[10px] tracking-[3px] text-[#c9a96e]">
-                        YOUR NOVA COLLECTION
-                    </p>
+                <div className="mx-auto max-w-[1440px]">
 
-                    <div className="flex flex-wrap items-end justify-between gap-4">
-                        <h1 className="font-serif text-4xl tracking-wide max-sm:text-3xl">
-                            Shopping Bag
-                        </h1>
-
-                        <p className="text-sm text-[#999]">
-                            {totalItems} {totalItems === 1 ? "ITEM" : "ITEMS"}
+                    {/* PAGE HEADER */}
+                    <div className="mb-10 border-b border-[#e7e4dc] pb-7 sm:mb-12">
+                        <p className="mb-3 text-[9px] font-semibold uppercase tracking-[0.3em] text-[#b3945d]">
+                            YOUR NOVA COLLECTION
                         </p>
-                    </div>
-                </div>
 
-                {cartItems.length === 0 ? (
+                        <div className="flex flex-wrap items-end justify-between gap-4">
+                            <h1 className="font-serif text-3xl tracking-wide text-[#24231f] sm:text-4xl lg:text-5xl">
+                                Shopping Bag
+                            </h1>
 
-                    /* EMPTY CART */
-                    <div className="mx-auto max-w-xl py-20 text-center">
-
-                        <div className="mx-auto mb-6 grid h-20 w-20 place-items-center rounded-full border border-[#383838] bg-[#191a1d]">
-                            <span className="text-3xl text-[#c9a96e]">
-                                ♡
-                            </span>
+                            <p className="text-[10px] font-medium uppercase tracking-[0.15em] text-[#77746d]">
+                                {totalItems} {totalItems === 1 ? "ITEM" : "ITEMS"}
+                            </p>
                         </div>
-
-                        <h2 className="mb-3 font-serif text-2xl">
-                            Your bag is waiting
-                        </h2>
-
-                        <p className="mb-8 text-sm leading-6 text-[#999]">
-                            Discover something special and add your
-                            favourite pieces to your shopping bag.
-                        </p>
-
-                        <Link
-                            to="/products"
-                            className="inline-block bg-[#c9a96e] px-9 py-4 text-[11px] font-bold tracking-[2px] text-[#101113] transition hover:bg-[#e0c28a]"
-                        >
-                            EXPLORE COLLECTION
-                        </Link>
                     </div>
 
-                ) : (
+                    {cartItems.length === 0 ? (
 
-                    /* CART CONTENT */
-                    <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-[1fr_360px]">
+                        /* EMPTY CART */
+                        <div className="mx-auto max-w-xl py-20 text-center">
 
-                        {/* LEFT: PRODUCT LIST */}
-                        <section>
-
-                            <div className="mb-5 flex items-center justify-between">
-                                <h2 className="text-[11px] font-semibold tracking-[2px] text-[#c9a96e]">
-                                    YOUR SELECTED ITEMS
-                                </h2>
-
-                                <Link
-                                    to="/products"
-                                    className="text-xs text-[#999] underline underline-offset-4 transition hover:text-[#c9a96e]"
-                                >
-                                    Continue Shopping
-                                </Link>
+                            <div className="mx-auto mb-7 flex h-24 w-24 items-center justify-center rounded-full border border-[#e7e4dc] bg-white">
+                                <ShoppingBag
+                                    size={35}
+                                    strokeWidth={1}
+                                    className="text-[#c9a96e]"
+                                />
                             </div>
 
-                            <div className="space-y-5">
-
-                                {cartItems.map((item) => {
-                                    const imageUrl = getImageUrl(item);
-
-                                    const color = item.variant?.color || item.product?.color;
-const design = item.variant?.design || item.product?.design;
-
-                                    const price = Number(
-                                        item.variant?.price ??
-                                        item.product?.price ??
-                                        0
-                                    );
-
-                                    const itemSubtotal =
-                                        price * Number(item.quantity);
-
-                                    return (
-                                        <article
-                                            key={item.id}
-                                            className="flex gap-5 border border-[#292a2c] bg-[#17181b] p-5 transition hover:border-[#51432e] max-sm:gap-3 max-sm:p-3"
-                                        >
-
-                                            {/* PRODUCT IMAGE */}
-                                            <div className="h-40 w-32 shrink-0 overflow-hidden bg-[#222326] max-sm:h-32 max-sm:w-24">
-                                                {imageUrl ? (
-                                                    <img
-                                                        src={imageUrl}
-                                                        alt={item.product?.name}
-                                                        className="h-full w-full object-cover"
-                                                    />
-                                                ) : (
-                                                    <div className="flex h-full items-center justify-center text-xs text-[#777]">
-                                                        No Image
-                                                    </div>
-                                                )}
-                                            </div>
-
-                                            {/* PRODUCT INFORMATION */}
-                                            <div className="flex min-w-0 flex-1 flex-col">
-
-                                                <div className="flex flex-wrap items-start justify-between gap-2">
-                                                    <div>
-                                                        <h3 className="font-serif text-lg tracking-wide text-white max-sm:text-base">
-                                                            {item.product?.name}
-                                                        </h3>
-
-                                                        {(color || design) && (
-    <div className="mt-2 space-y-1 text-xs text-[#999]">
-        {color && (
-            <p>
-                Color: {color}
-            </p>
-        )}
-
-        {design && (
-            <p>
-                Design: {design}
-            </p>
-        )}
-    </div>
-)}
-                                                    </div>
-
-                                                    <p className="text-sm font-medium text-[#c9a96e]">
-                                                        ₹{price.toFixed(2)}
-                                                    </p>
-                                                </div>
-
-                                                <div className="mt-auto flex flex-wrap items-end justify-between gap-4 pt-5">
-
-                                                    {/* QUANTITY */}
-                                                    <div>
-                                                        <p className="mb-2 text-[9px] tracking-[1.5px] text-[#777]">
-                                                            QUANTITY
-                                                        </p>
-
-                                                        <div className="flex h-9 items-center border border-[#414246]">
-                                                            <button
-                                                                type="button"
-                                                                onClick={() =>
-                                                                    handleQuantityChange(
-                                                                        item,
-                                                                        item.quantity - 1
-                                                                    )
-                                                                }
-                                                                disabled={
-                                                                    updatingId === item.id ||
-                                                                    item.quantity <= 1
-                                                                }
-                                                                className="h-full w-9 text-lg text-[#ccc] transition hover:bg-[#292a2c] hover:text-[#c9a96e] disabled:opacity-30"
-                                                            >
-                                                                −
-                                                            </button>
-
-                                                            <span className="min-w-9 text-center text-xs">
-                                                                {item.quantity}
-                                                            </span>
-
-                                                            <button
-                                                                type="button"
-                                                                onClick={() =>
-                                                                    handleQuantityChange(
-                                                                        item,
-                                                                        item.quantity + 1
-                                                                    )
-                                                                }
-                                                                disabled={updatingId === item.id}
-                                                                className="h-full w-9 text-lg text-[#ccc] transition hover:bg-[#292a2c] hover:text-[#c9a96e] disabled:opacity-30"
-                                                            >
-                                                                +
-                                                            </button>
-                                                        </div>
-                                                    </div>
-
-                                                    {/* SUBTOTAL AND REMOVE */}
-                                                    <div className="text-right">
-                                                        <p className="mb-2 text-[10px] text-[#999]">
-                                                            Subtotal
-                                                        </p>
-
-                                                        <p className="text-sm font-semibold text-white">
-                                                            ₹{itemSubtotal.toFixed(2)}
-                                                        </p>
-
-                                                        <button
-                                                            type="button"
-                                                            onClick={() =>
-                                                                handleRemoveItem(item.id)
-                                                            }
-                                                            disabled={updatingId === item.id}
-                                                            className="mt-3 text-[10px] tracking-[1px] text-[#c47c76] underline underline-offset-4 transition hover:text-red-300 disabled:opacity-40"
-                                                        >
-                                                            REMOVE
-                                                        </button>
-                                                    </div>
-
-                                                </div>
-                                            </div>
-                                        </article>
-                                    );
-                                })}
-
-                            </div>
-                        </section>
-
-                        {/* RIGHT: ORDER SUMMARY */}
-                        <aside className="border border-[#38332a] bg-[#191a1d] p-6 lg:sticky lg:top-28">
-
-                            <p className="mb-2 text-[10px] tracking-[2px] text-[#c9a96e]">
-                                NOVA CHECKOUT
+                            <p className="mb-3 text-[9px] font-semibold uppercase tracking-[0.25em] text-[#b3945d]">
+                                YOUR COLLECTION AWAITS
                             </p>
 
-                            <h2 className="mb-7 font-serif text-2xl">
-                                Order Summary
+                            <h2 className="font-serif text-2xl text-[#24231f] sm:text-3xl">
+                                Your bag is waiting
                             </h2>
 
-                            <div className="space-y-5 border-b border-[#383838] pb-6">
-
-                                <div className="flex justify-between text-sm">
-                                    <span className="text-[#999]">
-                                        Items ({totalItems})
-                                    </span>
-
-                                    <span>
-                                        {cartItems.length}
-                                    </span>
-                                </div>
-
-                                <div className="flex justify-between text-sm">
-                                    <span className="text-[#999]">
-                                        Subtotal
-                                    </span>
-
-                                    <span>
-                                        ₹{grandTotal.toFixed(2)}
-                                    </span>
-                                </div>
-
-                                <div className="flex justify-between text-sm">
-                                    <span className="text-[#999]">
-                                        Shipping
-                                    </span>
-
-                                    <span className="text-[#c9a96e]">
-                                        Calculated at checkout
-                                    </span>
-                                </div>
-
-                            </div>
-
-                            <div className="flex items-center justify-between py-6">
-                                <span className="text-sm font-semibold tracking-wide">
-                                    Grand Total
-                                </span>
-
-                                <span className="inline-flex items-baseline gap-1 font-sans text-2xl font-medium tabular-nums text-[#c9a96e]">
-    <span className="text-2xl">₹</span>
-    <span>{grandTotal.toFixed(2)}</span>
-</span>
-                            </div>
-
-                            <button
-                                type="button"
-                                disabled
-                                className="w-full cursor-not-allowed bg-[#6e6048] px-5 py-4 text-[11px] font-bold tracking-[2px] text-[#17181b] opacity-70"
-                            >
-                                CHECKOUT COMING SOON
-                            </button>
-
-                            <p className="mt-5 text-center text-[10px] leading-5 text-[#777]">
-                                Your order details will be confirmed
-                                before placing your order.
+                            <p className="mx-auto mt-4 max-w-sm text-xs leading-6 text-[#858179]">
+                                Discover something special and add your
+                                favourite pieces to your shopping bag.
                             </p>
 
-                        </aside>
-                    </div>
-                )}
+                            <Link
+                                to="/products"
+                                className="mt-8 inline-flex items-center gap-3 bg-[#24231f] px-8 py-4 text-[10px] font-semibold uppercase tracking-[0.18em] text-white transition hover:bg-[#a88952]"
+                            >
+                                Explore Collection
+                                <ArrowRight size={15} />
+                            </Link>
+                        </div>
+
+                    ) : (
+
+                        /* CART CONTENT */
+                        <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-[1fr_370px] xl:gap-14">
+
+                            {/* LEFT: PRODUCT LIST */}
+                            <section>
+
+                                <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-[#e7e4dc] pb-4">
+                                    <h2 className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#a88952]">
+                                        Your Selected Items
+                                    </h2>
+
+                                    <Link
+                                        to="/products"
+                                        className="inline-flex items-center gap-2 text-[10px] font-medium text-[#77746d] transition hover:text-[#a88952]"
+                                    >
+                                        <ArrowLeft size={13} />
+                                        Continue Shopping
+                                    </Link>
+                                </div>
+
+                                <div className="space-y-5">
+
+                                    {cartItems.map((item) => {
+                                        const imageUrl = getImageUrl(item);
+
+                                        const color =
+                                            item.variant?.color ||
+                                            item.product?.color;
+
+                                        const design =
+                                            item.variant?.design ||
+                                            item.product?.design;
+
+                                        const price = Number(
+                                            item.variant?.price ??
+                                            item.product?.price ??
+                                            0
+                                        );
+
+                                        const itemSubtotal =
+                                            price * Number(item.quantity);
+
+                                        return (
+                                            <article
+                                                key={item.id}
+                                                className="flex gap-5 border border-[#e7e4dc] bg-white p-4 transition hover:border-[#c9a96e]/60 sm:p-5 max-sm:gap-3"
+                                            >
+
+                                                {/* PRODUCT IMAGE */}
+                                                <Link
+                                                    to={`/products/${item.product?.id}`}
+                                                    className="h-36 w-28 shrink-0 overflow-hidden bg-[#eeece6] sm:h-44 sm:w-36"
+                                                >
+                                                    {imageUrl ? (
+                                                        <img
+                                                            src={imageUrl}
+                                                            alt={item.product?.name}
+                                                            className="h-full w-full object-cover transition duration-500 hover:scale-105"
+                                                        />
+                                                    ) : (
+                                                        <div className="flex h-full items-center justify-center">
+                                                            <ShoppingBag
+                                                                size={28}
+                                                                strokeWidth={1}
+                                                                className="text-[#c9a96e]"
+                                                            />
+                                                        </div>
+                                                    )}
+                                                </Link>
+
+                                                {/* PRODUCT INFORMATION */}
+                                                <div className="flex min-w-0 flex-1 flex-col">
+
+                                                    <div className="flex flex-wrap items-start justify-between gap-3">
+
+                                                        <div className="min-w-0">
+                                                            <Link
+                                                                to={`/products/${item.product?.id}`}
+                                                                className="block truncate font-serif text-base text-[#24231f] transition hover:text-[#a88952] sm:text-lg"
+                                                            >
+                                                                {item.product?.name}
+                                                            </Link>
+
+                                                            {(color || design) && (
+                                                                <div className="mt-2 space-y-1 text-[10px] text-[#858179] sm:text-xs">
+                                                                    {color && (
+                                                                        <p>
+                                                                            Color: {color}
+                                                                        </p>
+                                                                    )}
+
+                                                                    {design && (
+                                                                        <p>
+                                                                            Design: {design}
+                                                                        </p>
+                                                                    )}
+                                                                </div>
+                                                            )}
+                                                        </div>
+
+                                                        <p className="shrink-0 text-sm font-medium text-[#24231f]">
+                                                            ₹{price.toLocaleString("en-IN", {
+                                                                minimumFractionDigits: 2,
+                                                                maximumFractionDigits: 2,
+                                                            })}
+                                                        </p>
+                                                    </div>
+
+                                                    <div className="mt-auto flex flex-wrap items-end justify-between gap-4 pt-5">
+
+                                                        {/* QUANTITY */}
+                                                        <div>
+                                                            <p className="mb-2 text-[9px] font-semibold uppercase tracking-[0.15em] text-[#858179]">
+                                                                Quantity
+                                                            </p>
+
+                                                            <div className="flex h-9 items-center border border-[#e7e4dc] bg-[#f8f7f4]">
+
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() =>
+                                                                        handleQuantityChange(
+                                                                            item,
+                                                                            item.quantity - 1
+                                                                        )
+                                                                    }
+                                                                    disabled={
+                                                                        updatingId === item.id ||
+                                                                        item.quantity <= 1
+                                                                    }
+                                                                    className="flex h-full w-9 items-center justify-center text-[#55524b] transition hover:bg-[#eeeae1] hover:text-[#a88952] disabled:opacity-30"
+                                                                >
+                                                                    <Minus size={12} />
+                                                                </button>
+
+                                                                <span className="min-w-9 text-center text-xs text-[#24231f]">
+                                                                    {item.quantity}
+                                                                </span>
+
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() =>
+                                                                        handleQuantityChange(
+                                                                            item,
+                                                                            item.quantity + 1
+                                                                        )
+                                                                    }
+                                                                    disabled={updatingId === item.id}
+                                                                    className="flex h-full w-9 items-center justify-center text-[#55524b] transition hover:bg-[#eeeae1] hover:text-[#a88952] disabled:opacity-30"
+                                                                >
+                                                                    <Plus size={12} />
+                                                                </button>
+
+                                                            </div>
+                                                        </div>
+
+                                                        {/* SUBTOTAL AND REMOVE */}
+                                                        <div className="text-right">
+
+                                                            <p className="mb-1 text-[9px] uppercase tracking-[0.12em] text-[#858179]">
+                                                                Subtotal
+                                                            </p>
+
+                                                            <p className="text-sm font-semibold text-[#24231f]">
+                                                                ₹{itemSubtotal.toLocaleString("en-IN", {
+                                                                    minimumFractionDigits: 2,
+                                                                    maximumFractionDigits: 2,
+                                                                })}
+                                                            </p>
+
+                                                            <button
+                                                                type="button"
+                                                                onClick={() =>
+                                                                    handleRemoveItem(item.id)
+                                                                }
+                                                                disabled={updatingId === item.id}
+                                                                className="mt-3 inline-flex items-center gap-1.5 text-[9px] font-semibold uppercase tracking-[0.12em] text-[#b66c60] transition hover:text-red-700 disabled:opacity-40"
+                                                            >
+                                                                <Trash2 size={12} />
+                                                                Remove
+                                                            </button>
+                                                        </div>
+
+                                                    </div>
+                                                </div>
+                                            </article>
+                                        );
+                                    })}
+
+                                </div>
+                            </section>
+
+                            {/* RIGHT: ORDER SUMMARY */}
+                            <aside className="border border-[#e7e4dc] bg-white p-6 lg:sticky lg:top-28">
+
+                                <p className="mb-2 text-[9px] font-semibold uppercase tracking-[0.25em] text-[#b3945d]">
+                                    NOVA CHECKOUT
+                                </p>
+
+                                <h2 className="mb-7 font-serif text-2xl text-[#24231f]">
+                                    Order Summary
+                                </h2>
+
+                                <div className="space-y-5 border-b border-[#e7e4dc] pb-6">
+
+                                    <div className="flex justify-between text-xs">
+                                        <span className="text-[#858179]">
+                                            Items ({totalItems})
+                                        </span>
+
+                                        <span className="font-medium text-[#24231f]">
+                                            {cartItems.length}
+                                        </span>
+                                    </div>
+
+                                    <div className="flex justify-between text-xs">
+                                        <span className="text-[#858179]">
+                                            Subtotal
+                                        </span>
+
+                                        <span className="font-medium text-[#24231f]">
+                                            ₹{grandTotal.toLocaleString("en-IN", {
+                                                minimumFractionDigits: 2,
+                                                maximumFractionDigits: 2,
+                                            })}
+                                        </span>
+                                    </div>
+
+                                    <div className="flex justify-between gap-3 text-xs">
+                                        <span className="text-[#858179]">
+                                            Shipping
+                                        </span>
+
+                                        <span className="text-right text-[#a88952]">
+                                            Calculated at checkout
+                                        </span>
+                                    </div>
+
+                                </div>
+
+                                {/* GRAND TOTAL */}
+                                <div className="flex items-center justify-between gap-3 py-6">
+                                    <span className="text-xs font-semibold uppercase tracking-[0.12em] text-[#24231f]">
+                                        Grand Total
+                                    </span>
+
+                                    <span className="text-xl font-medium tabular-nums text-[#a88952]">
+                                        ₹{grandTotal.toLocaleString("en-IN", {
+                                            minimumFractionDigits: 2,
+                                            maximumFractionDigits: 2,
+                                        })}
+                                    </span>
+                                </div>
+
+                                {/* CHECKOUT */}
+                                <button
+                                    type="button"
+                                    disabled
+                                    className="w-full cursor-not-allowed bg-[#24231f] px-5 py-4 text-[10px] font-semibold uppercase tracking-[0.2em] text-white opacity-50"
+                                >
+                                    Checkout Coming Soon
+                                </button>
+
+                                <div className="mt-6 flex items-start gap-3 border-t border-[#e7e4dc] pt-5">
+                                    <Package
+                                        size={17}
+                                        strokeWidth={1.5}
+                                        className="mt-0.5 shrink-0 text-[#b3945d]"
+                                    />
+
+                                    <p className="text-[10px] leading-5 text-[#858179]">
+                                        Your order details will be confirmed
+                                        before placing your order.
+                                    </p>
+                                </div>
+
+                            </aside>
+                        </div>
+                    )}
+                </div>
             </main>
+
+            {/* FOOTER */}
+            <footer className="bg-[#171713] text-white">
+                <div className="mx-auto max-w-[1440px] px-5 pb-7 pt-12 sm:px-10 sm:pt-14 lg:px-16 xl:px-20">
+
+                    <div className="grid gap-9 border-b border-white/10 pb-10 sm:grid-cols-2 lg:grid-cols-4">
+
+                        {/* BRAND */}
+                        <div>
+                            <Link
+                                to="/"
+                                className="font-serif text-4xl tracking-[0.15em]"
+                            >
+                                NOVA<span className="text-[#d5b982]">.</span>
+                            </Link>
+
+                            <p className="mt-4 max-w-xs text-xs leading-7 text-white/55">
+                                Discover more. Experience better.
+                                Your destination for thoughtfully selected
+                                collections and everyday elegance.
+                            </p>
+                        </div>
+
+                        {/* EXPLORE */}
+                        <div>
+                            <h3 className="mb-5 text-[10px] font-bold uppercase tracking-[0.25em] text-[#d5b982]">
+                                Explore
+                            </h3>
+
+                            <div className="flex flex-col gap-3 text-xs text-white/65">
+                                <Link to="/" className="transition hover:text-[#d5b982]">
+                                    Home
+                                </Link>
+
+                                <Link to="/products" className="transition hover:text-[#d5b982]">
+                                    Products
+                                </Link>
+
+                                <Link to="/categories" className="transition hover:text-[#d5b982]">
+                                    Categories
+                                </Link>
+                            </div>
+                        </div>
+
+                        {/* DISCOVER */}
+                        <div>
+                            <h3 className="mb-5 text-[10px] font-bold uppercase tracking-[0.25em] text-[#d5b982]">
+                                Discover
+                            </h3>
+
+                            <div className="flex flex-col gap-3 text-xs text-white/65">
+                                <Link to="/products" className="transition hover:text-[#d5b982]">
+                                    Trending Now
+                                </Link>
+
+                                <Link to="/categories" className="transition hover:text-[#d5b982]">
+                                    Shop by Category
+                                </Link>
+
+                                <Link to="/products" className="transition hover:text-[#d5b982]">
+                                    Explore Collection
+                                </Link>
+                            </div>
+                        </div>
+
+                        {/* CONTACT */}
+                        <div>
+                            <h3 className="mb-5 text-[10px] font-bold uppercase tracking-[0.25em] text-[#d5b982]">
+                                Get in Touch
+                            </h3>
+
+                            <div className="flex flex-col gap-3 text-xs text-white/65">
+                                <a
+                                    href="mailto:support@nova.com"
+                                    className="transition hover:text-[#d5b982]"
+                                >
+                                    support@nova.com
+                                </a>
+
+                                <a
+                                    href="https://www.instagram.com/"
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="transition hover:text-[#d5b982]"
+                                >
+                                    Instagram ↗
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* FOOTER BOTTOM */}
+                    <div className="flex flex-col items-center justify-between gap-4 pt-6 text-center sm:flex-row sm:text-left">
+
+                        <p className="text-[10px] text-white/45">
+                            © 2026 NOVA. All rights reserved.
+                        </p>
+
+                        <p className="text-[9px] uppercase tracking-[0.2em] text-white/40">
+                            Made for a better experience.
+                        </p>
+
+                        <button
+                            type="button"
+                            onClick={() =>
+                                window.scrollTo({
+                                    top: 0,
+                                    behavior: "smooth",
+                                })
+                            }
+                            className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#d5b982] transition hover:text-white"
+                        >
+                            Back to Top ↑
+                        </button>
+                    </div>
+                </div>
+            </footer>
         </>
     );
 }

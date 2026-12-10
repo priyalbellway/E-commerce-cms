@@ -30,3 +30,17 @@ export const deleteProduct = async (id) => {
     const response = await api.delete(`/products/${id}`);
     return response.data;
 };
+
+
+
+// ADMIN: Get all products (including inactive images)
+export const getAdminProducts = async () => {
+    const response = await api.get("/admin/products");
+    return response.data;
+};
+
+// ADMIN: Get single product with all images and variants
+export const getAdminProductById = async (id) => {
+    const response = await api.get(`/admin/products/${id}`);
+    return response.data;
+};

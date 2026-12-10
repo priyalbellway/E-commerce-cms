@@ -52,6 +52,8 @@ import Categories from "./pages/admin/categories/Categories";
 import AddCategory from "./pages/admin/categories/AddCategory";
 import EditCategory from "./pages/admin/categories/EditCategory";
 
+import SiteContent from "./pages/admin/site-content/SiteContent";
+
 function App() {
     return (
         <Routes>
@@ -109,6 +111,11 @@ function App() {
                    <Route path="brands" element={<Brands />} />
                    <Route path="brands/add" element={<AddBrand />} />
                     <Route path="brands/edit/:id" element={<EditBrand />} />
+
+
+                    {/* Website Content Management */}
+                  <Route path="site-content" element={<SiteContent />} />
+                  
                 </Route>
             </Route>
 

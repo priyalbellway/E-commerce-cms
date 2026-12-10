@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 
 import {
-    getProducts,
+    getAdminProducts,
     deleteProduct
 } from "../../../services/productService";
 
@@ -53,7 +53,7 @@ function Products() {
             setLoading(true);
             setError("");
 
-            const response = await getProducts();
+            const response = await getAdminProducts();
 
             const productData =
                 response?.data?.data ??

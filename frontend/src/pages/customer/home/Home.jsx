@@ -1,36 +1,151 @@
 
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import {
+    ArrowLeft,
+    ArrowRight,
+    ArrowUpRight,
+    ShoppingBag,
+    Sparkles,
+} from "lucide-react";
+
 import Navbar from "../components/Navbar";
 import { getProducts } from "../../../services/productService";
 import { getCategories } from "../../../services/categoryService";
 import { getActiveBrands } from "../../../services/brandService";
 
+// --------------------------------------------------
+// HERO SLIDES
+// Independent from products, categories and brands.
+// Later these can be managed from Site Content.
+// --------------------------------------------------
+
+const heroSlides = [
+    {
+        eyebrow: "THE NOVA EDIT · 01",
+        title: "Elegance in",
+        highlight: "Every Detail.",
+        description:
+            "Discover thoughtfully curated styles made to bring elegance to your everyday wardrobe.",
+        button: "Explore Collection",
+        link: "/products",
+        image:
+            "https://www.maxmara.cn/mediaObject/maxmara/Skyla/SS23-campaign/Max-Mara-Campaign-001/original/Max-Mara-Campaign-001.jpg",
+        position: "center 35%",
+    },
+    {
+        eyebrow: "TIMELESS STYLE · 02",
+        title: "A New Way",
+        highlight: "To Express.",
+        description:
+            "Find pieces that reflect your personality. Explore collections selected for modern living.",
+        button: "Discover More",
+        link: "/products",
+        image:
+            "https://www.burberryplc.com/news/communities/2021/burberry-s-cultural-advisory-council-embarks-on-new-term/_jcr_content/root/responsivegrid/banner/image.coreimg.jpeg/1685983308604/landscape-2020-festive-campaign-hero-rgb-cropped-14.jpeg",
+        position: "center 35%",
+    },
+    {
+        eyebrow: "THE ART OF DRESSING · 03",
+        title: "Make Every",
+        highlight: "Moment Yours.",
+        description:
+            "Explore a world of refined looks, beautiful details and collections worth discovering.",
+        button: "Shop Now",
+        link: "/products",
+        image: "https://ports1961.com/cdn/shop/files/test5.jpg?v=1736441118",
+        position: "center 40%",
+    },
+];
+
+// --------------------------------------------------
+// SECTION HEADING
+// --------------------------------------------------
+
+function SectionHeading({
+    eyebrow,
+    title,
+    description,
+    link,
+    linkText,
+}) {
+    return (
+        <div className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div className="max-w-2xl">
+                <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.3em] text-[#a88b5b]">
+                    {eyebrow}
+                </p>
+
+                <h2 className="font-serif text-3xl font-medium tracking-tight text-[#24231f] sm:text-4xl lg:text-[42px]">
+                    {title}
+                </h2>
+
+                {description && (
+                    <p className="mt-2 max-w-xl text-sm leading-6 text-[#77736b]">
+                        {description}
+                    </p>
+                )}
+            </div>
+
+            {link && (
+                <Link
+                    to={link}
+                    className="group inline-flex w-fit items-center gap-2 border-b border-[#b49a70] pb-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#4b453b] transition hover:text-[#a88b5b]"
+                >
+                    {linkText || "View All"}
+
+                    <ArrowUpRight
+                        size={15}
+                        className="transition-transform duration-300 group-hover:translate-x-1 group-hover:-translate-y-1"
+                    />
+                </Link>
+            )}
+        </div>
+    );
+}
+
+// --------------------------------------------------
+// HOME COMPONENT
+// --------------------------------------------------
+
 function Home() {
     const [products, setProducts] = useState([]);
     const [categories, setCategories] = useState([]);
+    const [brands, setBrands] = useState([]);
+
     const [loading, setLoading] = useState(true);
     const [productError, setProductError] = useState("");
     const [categoryError, setCategoryError] = useState("");
-    // Homepage brand banner slider
-const [brands, setBrands] = useState([]);
-const [currentBrandIndex, setCurrentBrandIndex] = useState(0);
 
-    // Category slider
+    // Independent hero slider
+    const [heroIndex, setHeroIndex] = useState(0);
+    const [isHeroPaused, setIsHeroPaused] = useState(false);
+
+    // Dynamic brand slider
+    const [currentBrandIndex, setCurrentBrandIndex] = useState(0);
+
+    // Horizontal sliders
     const categorySliderRef = useRef(null);
-    const [isCategorySliderPaused, setIsCategorySliderPaused] =
-        useState(false);
+    const productSliderRef = useRef(null);
 
-    // Laravel API URL
+    const [isCategoryPaused, setIsCategoryPaused] = useState(false);
+    const [isProductPaused, setIsProductPaused] = useState(false);
+
+    // --------------------------------------------------
+    // API URLS
+    // --------------------------------------------------
+
     const API_URL = (
         import.meta.env.VITE_API_BASE_URL ||
         "http://127.0.0.1:8000/api"
     ).replace(/\/$/, "");
 
-    // Backend base URL
     const BASE_URL = API_URL.replace(/\/api\/?$/, "");
 
-    // Get image value from different possible backend fields
+    // --------------------------------------------------
+    // IMAGE HELPERS
+    // --------------------------------------------------
+
     const getImageValue = (item) => {
         if (!item) return null;
 
@@ -44,11 +159,10 @@ const [currentBrandIndex, setCurrentBrandIndex] = useState(0);
 
         if (!image) return null;
 
-        // Handle image object
         if (typeof image === "object") {
             return (
-                image.url ||
                 image.image_url ||
+                image.url ||
                 image.path ||
                 image.image ||
                 null
@@ -58,11 +172,8 @@ const [currentBrandIndex, setCurrentBrandIndex] = useState(0);
         return image;
     };
 
-    // Convert Laravel storage paths into complete URLs
     const getImageUrl = (image) => {
-        if (!image) return null;
-
-        if (typeof image !== "string") return null;
+        if (!image || typeof image !== "string") return null;
 
         if (/^https?:\/\//i.test(image)) {
             return image;
@@ -77,926 +188,1097 @@ const [currentBrandIndex, setCurrentBrandIndex] = useState(0);
         return `${BASE_URL}/storage/${cleanPath}`;
     };
 
-    // Get image URL for product or category
     const getItemImage = (item) => {
         return getImageUrl(getImageValue(item));
     };
 
-    // Handle different Laravel API response formats
     const getRecords = (response) => {
-        if (Array.isArray(response)) {
-            return response;
-        }
+        if (Array.isArray(response)) return response;
 
         if (Array.isArray(response?.data)) {
             return response.data;
         }
 
+        if (Array.isArray(response?.data?.data)) {
+            return response.data.data;
+        }
+
         return [];
     };
 
-    // Fetch products and categories from backend
+    const formatPrice = (value) => {
+        if (value === null || value === undefined || value === "") {
+            return null;
+        }
+
+        const number = Number(value);
+
+        if (Number.isNaN(number)) return value;
+
+        return new Intl.NumberFormat("en-IN", {
+            style: "currency",
+            currency: "INR",
+            maximumFractionDigits: 0,
+        }).format(number);
+    };
+
+    const getProductPrice = (product) => {
+        return (
+            product?.price ??
+            product?.selling_price ??
+            product?.mrp ??
+            null
+        );
+    };
+
+    const getProductMrp = (product) => {
+        return product?.mrp ?? product?.original_price ?? null;
+    };
+
+    // --------------------------------------------------
+    // FETCH PRODUCTS, CATEGORIES AND BRANDS
+    // --------------------------------------------------
+
     useEffect(() => {
+        let isMounted = true;
+
         const fetchHomeData = async () => {
-            try {
-                setLoading(true);
-                setProductError("");
-                setCategoryError("");
+            setLoading(true);
+            setProductError("");
+            setCategoryError("");
 
-    const [productResult, categoryResult, brandResult] =
-        await Promise.allSettled([
-        getProducts(),
-        getCategories(),
-        getActiveBrands(),
-    ]);
+            const [productResult, categoryResult, brandResult] =
+                await Promise.allSettled([
+                    getProducts(),
+                    getCategories(),
+                    getActiveBrands(),
+                ]);
 
-                if (productResult.status === "fulfilled") {
-                    console.log(
-                        "PRODUCT API RESPONSE:",
-                        productResult.value
-                    );
+            if (!isMounted) return;
 
-                    const productData = getRecords(
-                        productResult.value
-                    );
-
-                    console.log("PRODUCT COUNT:", productData.length);
-                    console.log("PRODUCT DATA:", productData);
-
-                    setProducts(productData);
-
-                    console.log(
-                        "EXTRACTED PRODUCTS:",
-                        productData
-                    );
-                } else {
-                    console.error(
-                        "Product API Error:",
-                        productResult.reason
-                    );
-
-                    setProductError("Unable to load products.");
-                }
-
-                if (categoryResult.status === "fulfilled") {
-                    console.log(
-                        "CATEGORY API RESPONSE:",
-                        categoryResult.value
-                    );
-
-                    const categoryData = getRecords(
-                        categoryResult.value,
-                        "categories"
-                    );
-
-                    setCategories(categoryData);
-                } else {
-                    console.error(
-                        "Category API Error:",
-                        categoryResult.reason
-                    );
-
-                    setCategoryError("Unable to load categories.");
-                }
-
-                // Handle active brands
-if (brandResult.status === "fulfilled") {
-    console.log("ACTIVE BRANDS RESPONSE:", brandResult.value);
-
-    const brandData = getRecords(brandResult.value);
-
-    console.log("ACTIVE BRANDS:", brandData);
-
-    setBrands(brandData);
-} else {
-    console.error(
-        "Active Brands API Error:",
-        brandResult.reason
-    );
-}
-            } catch (error) {
-                console.error("Homepage Error:", error);
-            } finally {
-                setLoading(false);
+            if (productResult.status === "fulfilled") {
+                setProducts(getRecords(productResult.value));
+            } else {
+                console.error(
+                    "Product API Error:",
+                    productResult.reason
+                );
+                setProductError("Unable to load products.");
             }
+
+            if (categoryResult.status === "fulfilled") {
+                setCategories(getRecords(categoryResult.value));
+            } else {
+                console.error(
+                    "Category API Error:",
+                    categoryResult.reason
+                );
+                setCategoryError("Unable to load categories.");
+            }
+
+            if (brandResult.status === "fulfilled") {
+                setBrands(getRecords(brandResult.value));
+            } else {
+                console.error(
+                    "Brand API Error:",
+                    brandResult.reason
+                );
+            }
+
+            setLoading(false);
         };
 
         fetchHomeData();
+
+        return () => {
+            isMounted = false;
+        };
     }, []);
 
-      // AUTOMATIC BRAND BANNER SLIDER
+    // --------------------------------------------------
+    // HERO AUTO SLIDER
+    // --------------------------------------------------
+
     useEffect(() => {
-    if (brands.length <= 1) {
-        return;
-    }
+        if (isHeroPaused || heroSlides.length <= 1) return;
 
-    const brandInterval = setInterval(() => {
-        setCurrentBrandIndex((prevIndex) =>
-            (prevIndex + 1) % brands.length
+        const interval = setInterval(() => {
+            setHeroIndex((previous) =>
+                (previous + 1) % heroSlides.length
+            );
+        }, 5500);
+
+        return () => clearInterval(interval);
+    }, [isHeroPaused]);
+
+    const nextHero = () => {
+        setHeroIndex((previous) =>
+            (previous + 1) % heroSlides.length
         );
-    }, 2000);
+    };
 
-    return () => clearInterval(brandInterval);
-}, [brands]);
+    const previousHero = () => {
+        setHeroIndex((previous) =>
+            (previous - 1 + heroSlides.length) % heroSlides.length
+        );
+    };
 
-    // AUTOMATIC CATEGORY SCROLLING
+    // --------------------------------------------------
+    // DYNAMIC BRAND AUTO SLIDER
+    // --------------------------------------------------
+
+    useEffect(() => {
+        if (brands.length <= 1) return;
+
+        const interval = setInterval(() => {
+            setCurrentBrandIndex((previous) =>
+                (previous + 1) % brands.length
+            );
+        }, 5000);
+
+        return () => clearInterval(interval);
+    }, [brands.length]);
+
+    // Keep index valid if the brand list changes
+    useEffect(() => {
+        if (currentBrandIndex >= brands.length) {
+            setCurrentBrandIndex(0);
+        }
+    }, [brands.length, currentBrandIndex]);
+
+    const currentBrand = brands[currentBrandIndex];
+
+    const currentBrandImage = currentBrand
+        ? getImageUrl(
+              currentBrand.banner_image_url ||
+              currentBrand.banner_image
+          )
+        : null;
+
+    // --------------------------------------------------
+    // CATEGORY AUTO SCROLL
+    // --------------------------------------------------
+
     useEffect(() => {
         const slider = categorySliderRef.current;
 
         if (
             !slider ||
-            categories.length < 2 ||
+            categories.length <= 1 ||
             loading ||
-            isCategorySliderPaused
+            isCategoryPaused
         ) {
             return;
         }
 
-        const autoScroll = setInterval(() => {
-            const firstCard = slider.querySelector(
+        const interval = setInterval(() => {
+            const card = slider.querySelector(
                 "[data-category-card]"
             );
 
-            if (!firstCard) return;
+            if (!card) return;
 
-            const cardWidth = firstCard.offsetWidth;
+            const gap = 20;
+            const amount = card.getBoundingClientRect().width + gap;
+            const maxScroll = slider.scrollWidth - slider.clientWidth;
 
-            const sliderStyles = window.getComputedStyle(slider);
+            if (maxScroll <= 0) return;
 
-            const gap =
-                parseFloat(sliderStyles.columnGap) || 24;
-
-            const scrollAmount = cardWidth + gap;
-
-            // Since categories are duplicated, half the width
-            // represents the original category list.
-            const halfWidth = slider.scrollWidth / 2;
-
-            // Return to the beginning after the first set
-            // of categories has been displayed.
-            if (slider.scrollLeft >= halfWidth - scrollAmount) {
+            if (slider.scrollLeft >= maxScroll - 10) {
                 slider.scrollTo({
                     left: 0,
-                    behavior: "auto",
+                    behavior: "smooth",
                 });
             } else {
-                // Move to the next category
                 slider.scrollBy({
-                    left: scrollAmount,
+                    left: amount,
                     behavior: "smooth",
                 });
             }
-        }, 1000);
+        }, 3000);
 
-        return () => clearInterval(autoScroll);
-    }, [categories, loading, isCategorySliderPaused]);
+        return () => clearInterval(interval);
+    }, [categories.length, loading, isCategoryPaused]);
 
-    // Find the first product that actually has an image
-    const productWithImage = products.find(
-        (product) => getItemImage(product)
-    );
+    // --------------------------------------------------
+    // PRODUCT AUTO SCROLL
+    // --------------------------------------------------
 
-    // Find the first category that has an image
-    const categoryWithImage = categories.find(
-        (category) => getItemImage(category)
-    );
+    useEffect(() => {
+        const slider = productSliderRef.current;
 
-    // Dynamic Products card background
-    const productCardStyle = productWithImage
-        ? {
-              backgroundImage: `url("${getItemImage(productWithImage)}")`,
-          }
-        : {};
+        if (
+            !slider ||
+            products.length <= 1 ||
+            loading ||
+            isProductPaused
+        ) {
+            return;
+        }
 
-    // Dynamic Categories card background
-    const categoryCardStyle = categoryWithImage
-        ? {
-              backgroundImage: `url("${getItemImage(categoryWithImage)}")`,
-          }
-        : {};
+        const interval = setInterval(() => {
+            const card = slider.querySelector(
+                "[data-product-card]"
+            );
 
-        // Current homepage banner brand
-const currentBrand = brands[currentBrandIndex];
+            if (!card) return;
 
-const currentBrandImage = currentBrand
-    ? getImageUrl(
-          currentBrand.banner_image_url ||
-          currentBrand.banner_image
-      )
-    : null;
+            const gap = 20;
+            const amount = card.getBoundingClientRect().width + gap;
+            const maxScroll = slider.scrollWidth - slider.clientWidth;
 
-    // Banner image
-    const bannerImage = "/images/nova-banner.jpg";
+            if (maxScroll <= 0) return;
+
+            if (slider.scrollLeft >= maxScroll - 10) {
+                slider.scrollTo({
+                    left: 0,
+                    behavior: "smooth",
+                });
+            } else {
+                slider.scrollBy({
+                    left: amount,
+                    behavior: "smooth",
+                });
+            }
+        }, 3200);
+
+        return () => clearInterval(interval);
+    }, [products.length, loading, isProductPaused]);
+
+    // --------------------------------------------------
+    // MANUAL SLIDER CONTROLS
+    // --------------------------------------------------
+
+    const scrollSlider = (ref, direction) => {
+        if (!ref.current) return;
+
+        const card = ref.current.querySelector(
+            "[data-category-card], [data-product-card]"
+        );
+
+        const amount = card
+            ? card.getBoundingClientRect().width + 20
+            : 350;
+
+        ref.current.scrollBy({
+            left: direction === "next" ? amount : -amount,
+            behavior: "smooth",
+        });
+    };
+
+    // --------------------------------------------------
+    // BENEFITS DATA
+    // --------------------------------------------------
+
+    const benefits = [
+        {
+            icon: <Sparkles size={20} />,
+            title: "Curated Collections",
+            text: "Thoughtfully selected styles",
+        },
+        {
+            icon: <ShoppingBag size={20} />,
+            title: "Easy Shopping",
+            text: "A seamless shopping experience",
+        },
+        {
+            icon: <ArrowUpRight size={20} />,
+            title: "Discover More",
+            text: "Find something made for you",
+        },
+    ];
+
+    // --------------------------------------------------
+    // RENDER
+    // --------------------------------------------------
 
     return (
-        <div className="min-h-screen overflow-x-hidden bg-[#101113] font-sans text-[#f4f1e9]">
-
+        <div className="min-h-screen overflow-x-hidden bg-[#f8f7f4] font-sans text-[#24231f]">
             <Navbar />
 
-             {/* HERO SECTION */}
-            <section className="relative flex min-h-[650px] items-center overflow-hidden border-b border-[#292a27] px-6 py-24 sm:px-10 lg:px-[10%]">
+            {/* =================================================
+                1. HERO SLIDER
+            ================================================= */}
 
-                <div className="absolute right-[-100px] top-[-120px] h-[450px] w-[450px] rounded-full bg-[#c9a96e]/5 blur-[100px]" />
+            <section
+                className="relative isolate overflow-hidden bg-[#24221e]"
+                onMouseEnter={() => setIsHeroPaused(true)}
+                onMouseLeave={() => setIsHeroPaused(false)}
+            >
+                <div className="relative h-[520px] sm:h-[610px] lg:h-[720px]">
+                    {heroSlides.map((slide, index) => (
+                        <div
+                            key={index}
+                            className={`absolute inset-0 transition-opacity duration-75 ${
+                                index === heroIndex
+                                    ? "z-[1] opacity-100"
+                                    : "z-0 opacity-0"
+                            }`}
+                        >
+                            <img
+                                src={slide.image}
+                                alt="NOVA fashion collection"
+                                style={{
+                                    objectPosition: slide.position,
+                                }}
+                                onError={(event) => {
+                                    event.currentTarget.style.display = "none";
+                                }}
+                                className={`h-full w-full object-cover transition-transform duration-[7000ms] ease-out ${
+                                    index === heroIndex
+                                        ? "scale-100"
+                                        : "scale-110"
+                                }`}
+                            />
 
-                <div className="relative z-10 grid w-full items-center gap-16 lg:grid-cols-2">
+                            <div className="absolute inset-0 bg-gradient-to-r from-[#171713]/85 via-[#171713]/45 to-transparent" />
+                            <div className="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-black/10" />
+                        </div>
+                    ))}
 
-                    <div>
-                        <span className="mb-7 inline-flex items-center gap-3 text-[11px] font-semibold tracking-[5px] text-[#c9a96e]">
-                            <span className="h-px w-8 bg-[#c9a96e]" />
-                            WELCOME TO NOVA
-                        </span>
+                    {/* HERO CONTENT */}
 
-                        <h1 className="font-serif text-5xl leading-[1.12] tracking-tight sm:text-6xl lg:text-7xl">
-                            Elevate Your
-                            <br />
-                            Everyday{" "}
-                            <span className="italic text-[#c9a96e]">
-                                Style.
-                            </span>
-                        </h1>
+                    <div className="relative z-10 mx-auto flex h-full max-w-[1440px] items-center px-5 sm:px-10 lg:px-16 xl:px-20">
+                        <div
+                            key={heroIndex}
+                            className="max-w-2xl animate-[heroReveal_0.8s_ease-out]"
+                        >
+                            <div className="mb-6 flex items-center gap-4">
+                                <span className="h-px w-10 bg-[#d0b17d]" />
 
-                        <p className="mt-7 max-w-lg text-sm leading-8 text-[#aaa9a2] sm:text-base">
-                            Discover a world of carefully selected products.
-                            Find your favourites and make every purchase
-                            special.
-                        </p>
+                                <p className="text-[10px] font-medium uppercase tracking-[0.35em] text-[#e0c69b]">
+                                    {heroSlides[heroIndex].eyebrow}
+                                </p>
+                            </div>
+
+                            <h1 className="font-serif text-5xl font-normal leading-[1.08] tracking-tight text-white sm:text-6xl md:text-7xl lg:text-[82px]">
+                                {heroSlides[heroIndex].title}
+                                <br />
+                                <span className="italic text-[#e0c69b]">
+                                    {heroSlides[heroIndex].highlight}
+                                </span>
+                            </h1>
+
+                            <p className="mt-6 max-w-lg text-sm leading-7 text-white/80 sm:text-base">
+                                {heroSlides[heroIndex].description}
+                            </p>
+
+                            <div className="mt-8 flex flex-wrap items-center gap-3 text-white">
+                                <Link
+                                    to={heroSlides[heroIndex].link}
+                                    className="group inline-flex items-center gap-5 bg-[#e0c69b] px-7 py-4 text-[10px] font-bold uppercase tracking-[0.18em] text-[#211f1a] transition-all duration-300 hover:bg-black"
+                                >
+                                    {heroSlides[heroIndex].button}
+
+                                    <ArrowUpRight
+                                        size={16}
+                                        className="transition-transform duration-300 group-hover:translate-x-1 group-hover:-translate-y-1"
+                                    />
+                                </Link>
+
+                                {/* <Link
+                                    to="/categories"
+                                    className="inline-flex items-center gap-3 border border-white/50 px-7 py-4 text-[10px] font-semibold uppercase tracking-[0.18em] text-white transition duration-300 hover:border-[#e0c69b] hover:bg-white/10"
+                                >
+                                    Browse Categories
+                                </Link> */}
+                            </div>
+                        </div>
                     </div>
 
-                    {/* NOVA CIRCLE DESIGN */}
-                    <div className="relative flex min-h-[350px] items-center justify-center">
+                    {/* HERO CONTROLS */}
 
-                        <div className="absolute h-[300px] w-[300px] rounded-full border border-[#c9a96e]/15 sm:h-[390px] sm:w-[390px]" />
+                    <div className="absolute bottom-7 left-5 right-5 z-20 mx-auto flex max-w-[1440px] items-center justify-between sm:left-10 sm:right-10 lg:left-16 lg:right-16 xl:left-20 xl:right-20">
+                        <div className="flex items-center gap-3">
+                            {heroSlides.map((slide, index) => (
+                                <button
+                                    key={index}
+                                    type="button"
+                                    onClick={() => setHeroIndex(index)}
+                                    aria-label={`Show hero slide ${index + 1}`}
+                                    className={`h-[3px] transition-all duration-500 ${
+                                        heroIndex === index
+                                            ? "w-12 bg-[#e0c69b]"
+                                            : "w-5 bg-white/50 hover:bg-white"
+                                    }`}
+                                />
+                            ))}
 
-                        <div className="absolute h-[250px] w-[250px] rounded-full border border-[#c9a96e]/25 sm:h-[330px] sm:w-[330px]" />
+                            <span className="ml-2 text-[10px] tracking-[0.2em] text-white/70">
+                                {String(heroIndex + 1).padStart(2, "0")}
+                                {" / "}
+                                {String(heroSlides.length).padStart(2, "0")}
+                            </span>
+                        </div>
 
-                        <div className="flex h-[210px] w-[210px] items-center justify-center rounded-full bg-gradient-to-br from-[#292722] to-[#151614] shadow-[0_0_100px_rgba(201,169,110,0.10)] sm:h-[280px] sm:w-[280px]">
-                            <div className="flex h-[175px] w-[175px] flex-col items-center justify-center rounded-full border border-[#c9a96e]/40 sm:h-[235px] sm:w-[235px]">
-                                <span className="font-serif text-8xl text-[#c9a96e] sm:text-9xl">
-                                    N
-                                </span>
+                        <div className="flex gap-2">
+                            <button
+                                type="button"
+                                onClick={previousHero}
+                                aria-label="Previous banner"
+                                className="flex h-10 w-10 items-center justify-center rounded-full border border-white/40 text-white transition hover:border-[#e0c69b] hover:bg-[#e0c69b] hover:text-[#211f1a]"
+                            >
+                                <ArrowLeft size={17} />
+                            </button>
 
-                                <p className="mt-2 text-[8px] tracking-[4px] text-[#c9a96e] sm:text-[10px]">
-                                    THE NOVA COLLECTION
+                            <button
+                                type="button"
+                                onClick={nextHero}
+                                aria-label="Next banner"
+                                className="flex h-10 w-10 items-center justify-center rounded-full border border-white/40 text-white transition hover:border-[#e0c69b] hover:bg-[#e0c69b] hover:text-[#211f1a]"
+                            >
+                                <ArrowRight size={17} />
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            {/* =================================================
+                2. BENEFITS BAR
+            ================================================= */}
+
+            <section className="border-b border-[#e9e5dd] bg-white">
+                <div className="mx-auto grid max-w-[1440px] grid-cols-1 px-5 sm:grid-cols-3 sm:px-10 lg:px-16 xl:px-20">
+                    {benefits.map((item, index) => (
+                        <div
+                            key={item.title}
+                            className={`flex items-center gap-4 py-5 sm:justify-center sm:py-6 ${
+                                index !== 2
+                                    ? "border-b border-[#eeeae3] sm:border-b-0 sm:border-r"
+                                    : ""
+                            }`}
+                        >
+                            <span className="flex h-10 w-10 flex-none items-center justify-center rounded-full bg-[#f5f0e7] text-[#a88b5b] transition duration-300 hover:rotate-12 hover:scale-110">
+                                {item.icon}
+                            </span>
+
+                            <div>
+                                <h3 className="text-xs font-semibold text-[#292720]">
+                                    {item.title}
+                                </h3>
+
+                                <p className="mt-1 text-[11px] text-[#89847b]">
+                                    {item.text}
                                 </p>
                             </div>
                         </div>
+                    ))}
+                </div>
+            </section>
 
-                        <div className="absolute bottom-0 text-center text-[9px] tracking-[4px] text-[#85847d]">
-                            STYLE · QUALITY · EXPERIENCE
+            {/* =================================================
+                3. SHOP BY CATEGORY
+            ================================================= */}
+
+            <section className="py-12 sm:py-16 lg:py-[72px]">
+                <div className="mx-auto max-w-[1440px] px-5 sm:px-10 lg:px-16 xl:px-20">
+                    <SectionHeading
+                        eyebrow="FIND YOUR STYLE"
+                        title="Shop by Category"
+                        description="Explore collections curated to match your style."
+                        link="/categories"
+                        linkText="View All Categories"
+                    />
+
+                    {loading ? (
+                        <div className="flex gap-5 overflow-hidden">
+                            {[1, 2, 3, 4].map((item) => (
+                                <div
+                                    key={item}
+                                    className="h-[300px] min-w-[220px] flex-1 animate-pulse bg-[#eae6de] sm:h-[360px]"
+                                />
+                            ))}
                         </div>
-                    </div>
-                </div>
-
-                <div className="absolute bottom-6 left-6 right-6 flex justify-between text-[9px] tracking-[2px] text-[#85847d] sm:left-[10%] sm:right-[10%]">
-                    <span>01 — DISCOVER</span>
-                    <span>SCROLL TO EXPLORE ↓</span>
-                </div>
-            </section>
-
-             {/* BENEFITS SECTION */}
-            <section className="grid grid-cols-1 border-b border-[#292a27] px-6 py-9 sm:grid-cols-3 sm:px-10 lg:px-[10%]">
-
-                <div className="flex items-center gap-5 border-b border-[#292a27] py-5 sm:border-b-0 sm:border-r sm:py-2">
-                    <span className="font-serif text-3xl text-[#c9a96e]">
-                        ✧
-                    </span>
-
-                    <div>
-                        <h3 className="text-sm font-semibold">
-                            Quality Products
-                        </h3>
-
-                        <p className="mt-1 text-xs text-[#898982]">
-                            Products selected with care
+                    ) : categoryError ? (
+                        <p className="py-8 text-center text-sm text-red-500">
+                            {categoryError}
                         </p>
-                    </div>
-                </div>
-
-                <div className="flex items-center gap-5 border-b border-[#292a27] py-5 sm:justify-center sm:border-b-0 sm:border-r sm:py-2">
-                    <span className="font-serif text-3xl text-[#c9a96e]">
-                        ◇
-                    </span>
-
-                    <div>
-                        <h3 className="text-sm font-semibold">
-                            Easy Shopping
-                        </h3>
-
-                        <p className="mt-1 text-xs text-[#898982]">
-                            A simple shopping experience
+                    ) : categories.length === 0 ? (
+                        <p className="py-8 text-center text-sm text-[#89847b]">
+                            No categories available yet.
                         </p>
-                    </div>
-                </div>
+                    ) : (
+                        <>
+                            <div
+                                ref={categorySliderRef}
+                                onMouseEnter={() =>
+                                    setIsCategoryPaused(true)
+                                }
+                                onMouseLeave={() =>
+                                    setIsCategoryPaused(false)
+                                }
+                                onTouchStart={() =>
+                                    setIsCategoryPaused(true)
+                                }
+                                onTouchEnd={() =>
+                                    setIsCategoryPaused(false)
+                                }
+                                className="flex gap-5 overflow-x-auto pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                                style={{
+                                    scrollSnapType: "x mandatory",
+                                    WebkitOverflowScrolling: "touch",
+                                }}
+                            >
+                                {categories.map((category) => {
+                                    const imageUrl = getItemImage(category);
 
-                <div className="flex items-center gap-5 py-5 sm:justify-end sm:py-2">
-                    <span className="font-serif text-3xl text-[#c9a96e]">
-                        ↗
-                    </span>
+                                    return (
+                                        <Link
+                                            key={category.id}
+                                            to={`/categories/${category.id}`}
+                                            data-category-card
+                                            className="group relative h-[300px] w-[225px] flex-none snap-start overflow-hidden bg-[#e9e3d9] sm:h-[360px] sm:w-[270px] lg:h-[390px] lg:w-[290px]"
+                                        >
+                                            {imageUrl && (
+                                                <img
+                                                    src={imageUrl}
+                                                    alt={category.name}
+                                                    loading="lazy"
+                                                    onError={(event) => {
+                                                        event.currentTarget.style.display = "none";
+                                                    }}
+                                                    className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+                                                />
+                                            )}
 
-                    <div>
-                        <h3 className="text-sm font-semibold">
-                            Discover More
-                        </h3>
+                                            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent transition duration-500 group-hover:from-black/85" />
 
-                        <p className="mt-1 text-xs text-[#898982]">
-                            Explore different collections
-                        </p>
-                    </div>
-                </div>
-            </section>
+                                            <div className="absolute inset-x-0 bottom-0 p-5 sm:p-6">
+                                                <p className="text-[9px] font-semibold uppercase tracking-[0.25em] text-[#e0c69b]">
+                                                    NOVA COLLECTION
+                                                </p>
 
-                
-                    
-{/* PREMIUM DYNAMIC BRAND SHOWCASE */}
-<section className="relative isolate min-h-[480px] overflow-hidden border-y border-[#292a27] bg-[#101113] sm:min-h-[650px]">
+                                                <h3 className="mt-2 font-serif text-2xl text-white sm:text-3xl">
+                                                    {category.name}
+                                                </h3>
 
-    {/* BACKGROUND IMAGE */}
-    {currentBrandImage && (
-        <img
-            key={currentBrand.id}
-            src={currentBrandImage}
-            alt={currentBrand.banner_title}
-            className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-[5000ms] ease-out scale-105"
-        />
-    )}
+                                                <div className="mt-4 flex items-center justify-between border-t border-white/30 pt-3">
+                                                    <span className="text-[9px] font-semibold uppercase tracking-[0.15em] text-white/85">
+                                                        Explore Category
+                                                    </span>
 
-    {/* BACKGROUND OVERLAYS */}
-    <div className="absolute inset-0 bg-gradient-to-r from-[#090a0a]/95 via-[#101113]/75 to-[#101113]/20" />
-
-    <div className="absolute inset-0 bg-gradient-to-t from-[#101113]/80 via-transparent to-[#101113]/20" />
-
-    {/* GOLD DECORATIVE GLOW */}
-    <div className="absolute -right-32 top-[-100px] h-[400px] w-[400px] rounded-full bg-[#c9a96e]/10 blur-[120px]" />
-
-    {/* MAIN CONTENT */}
-    <div className="relative z-10 flex min-h-[580px] items-center px-6 py-24 sm:min-h-[650px] sm:px-12 lg:px-[10%]">
-
-        {currentBrand ? (
-            <div
-                key={currentBrand.id}
-                className="w-full max-w-3xl animate-[brandReveal_0.9s_ease-out]"
-            >
-
-                {/* BRAND LABEL */}
-                <div className="mb-8 flex items-center gap-4">
-                    <span className="h-px w-10 bg-[#c9a96e]" />
-
-                    <span className="text-[10px] font-semibold uppercase tracking-[5px] text-[#c9a96e]">
-                        NOVA EXCLUSIVE COLLECTION
-                    </span>
-                </div>
-
-                {/* BRAND NAME */}
-                <p className="mb-4 text-xs font-medium uppercase tracking-[4px] text-white/65">
-                    {currentBrand.name}
-                </p>
-
-                {/* BANNER TITLE */}
-                <h2 className="max-w-3xl font-serif text-5xl font-medium leading-[1.12] tracking-tight text-white sm:text-6xl lg:text-7xl">
-                    {currentBrand.banner_title}
-                    <span className="ml-2 text-[#c9a96e]">.</span>
-                </h2>
-
-                {/* DESCRIPTION */}
-                <p className="mt-7 max-w-xl text-sm leading-8 text-white/75 sm:text-base">
-                    {currentBrand.banner_description}
-                </p>
-
-                {/* ACTION BUTTON */}
-                {/* <Link
-                    to="/products"
-                    className="group mt-10 inline-flex items-center gap-8 border border-[#c9a96e] bg-[#c9a96e]/5 px-7 py-4 text-[10px] font-semibold tracking-[3px] text-[#e0c18d] backdrop-blur-sm transition-all duration-300 hover:bg-[#c9a96e] hover:text-[#101113]"
-                >
-                    EXPLORE COLLECTION
-
-                    <span className="text-lg transition-transform duration-300 group-hover:translate-x-2">
-                        →
-                    </span>
-                </Link> */}
-
-            </div>
-        ) : (
-            /* FALLBACK */
-            <div className="max-w-2xl">
-                <span className="text-[10px] font-semibold tracking-[5px] text-[#c9a96e]">
-                    DISCOVER NOVA
-                </span>
-
-                <h2 className="mt-6 font-serif text-5xl leading-tight sm:text-7xl">
-                    Explore Our
-                    <br />
-                    <span className="italic text-[#c9a96e]">
-                        Collections.
-                    </span>
-                </h2>
-
-                <p className="mt-6 max-w-lg text-sm leading-8 text-white/65">
-                    Discover carefully selected brands and collections
-                    designed to elevate your everyday experience.
-                </p>
-            </div>
-        )}
-
-    </div>
-
-    {/* PREVIOUS / NEXT BUTTONS */}
-    {brands.length > 1 && (
-        <div className="absolute bottom-24 right-6 z-20 flex items-center gap-3 sm:bottom-28 sm:right-[10%]">
-
-            <button
-                type="button"
-                onClick={() =>
-                    setCurrentBrandIndex((prev) =>
-                        (prev - 1 + brands.length) % brands.length
-                    )
-                }
-                aria-label="Previous brand"
-                className="flex h-11 w-11 items-center justify-center rounded-full border border-white/30 text-white transition duration-300 hover:border-[#c9a96e] hover:bg-[#c9a96e] hover:text-[#101113]"
-            >
-                ←
-            </button>
-
-            <button
-                type="button"
-                onClick={() =>
-                    setCurrentBrandIndex((prev) =>
-                        (prev + 1) % brands.length
-                    )
-                }
-                aria-label="Next brand"
-                className="flex h-11 w-11 items-center justify-center rounded-full border border-[#c9a96e] text-[#c9a96e] transition duration-300 hover:bg-[#c9a96e] hover:text-[#101113]"
-            >
-                →
-            </button>
-
-        </div>
-    )}
-
-    {/* SLIDER INDICATORS */}
-    {brands.length > 1 && (
-        <div className="absolute bottom-10 left-6 z-20 flex items-center gap-3 sm:left-[10%]">
-
-            {brands.map((brand, index) => (
-                <button
-                    key={brand.id}
-                    type="button"
-                    onClick={() => setCurrentBrandIndex(index)}
-                    aria-label={`Show ${brand.name} banner`}
-                    className={`h-[3px] transition-all duration-500 ${
-                        index === currentBrandIndex
-                            ? "w-12 bg-[#c9a96e]"
-                            : "w-5 bg-white/40 hover:bg-white"
-                    }`}
-                />
-            ))}
-
-            <span className="ml-3 text-[9px] tracking-[3px] text-white/60">
-                {String(currentBrandIndex + 1).padStart(2, "0")}
-                {" / "}
-                {String(brands.length).padStart(2, "0")}
-            </span>
-
-        </div>
-    )}
-
-    {/* BOTTOM BRAND FOOTER */}
-    <div className="absolute bottom-3 right-6 z-10 text-[8px] tracking-[3px] text-white/40 sm:right-[10%]">
-        STYLE · QUALITY · NOVA
-    </div>
-
-</section>
-
-
-
-
-            {/* EXPLORE SECTION - LARGE PRODUCT AND CATEGORY CARDS */}
-            <section className="px-6 py-10 sm:px-10 lg:px-[5%]">
-
-                <div className="mb-12">
-                    <span className="text-[10px] font-semibold tracking-[4px] text-[#c9a96e]">
-                        EXPLORE NOVA
-                    </span>
-
-                    <h2 className="mt-4 font-serif text-4xl sm:text-5xl">
-                        Find What You Love.
-                    </h2>
-
-                    <p className="mt-5 max-w-xl text-sm leading-7 text-[#898982]">
-                        Explore our products and discover collections
-                        selected to bring something special to your everyday.
-                    </p>
-                </div>
-
-                <div className="grid gap-6 md:grid-cols-2">
-
-                    {/* OUR PRODUCTS CARD */}
-                    <Link
-                        to="/products"
-                        style={productCardStyle}
-                        className="group relative flex min-h-[420px] items-end overflow-hidden border border-[#353630] bg-[#191a19] bg-cover bg-center bg-no-repeat p-8 transition duration-500 hover:border-[#c9a96e] sm:min-h-[480px] sm:p-10"
-                    >
-                        {!productWithImage && (
-                            <div className="absolute inset-0 bg-gradient-to-br from-[#292722] to-[#101113]" />
-                        )}
-
-                        <div className="absolute inset-0 bg-gradient-to-t from-[#0c0d0d]/95 via-[#0c0d0d]/45 to-[#0c0d0d]/10 transition duration-500 group-hover:from-[#0c0d0d]/90" />
-
-                        <div className="relative z-10 w-full">
-
-                            <span className="text-xs tracking-[3px] text-[#c9a96e]">
-                                01 — DISCOVER
-                            </span>
-
-                            <h3 className="mt-5 font-serif text-4xl sm:text-5xl">
-                                Our Products
-                            </h3>
-
-                            <p className="mt-4 max-w-sm text-sm leading-7 text-[#c2c0b8]">
-                                Discover our complete collection of
-                                carefully selected products.
-                            </p>
-
-                            <div className="mt-8 flex items-center justify-between border-t border-white/20 pt-5">
-                                <span className="text-[10px] tracking-[3px] text-[#c9a96e]">
-                                    EXPLORE PRODUCTS
-                                </span>
-
-                                <span className="flex h-12 w-12 items-center justify-center rounded-full border border-[#c9a96e]/60 text-xl text-[#c9a96e] transition duration-300 group-hover:bg-[#c9a96e] group-hover:text-[#101113]">
-                                    ↗
-                                </span>
+                                                    <span className="flex h-9 w-9 items-center justify-center rounded-full border border-white/70 text-white transition duration-300 group-hover:border-[#e0c69b] group-hover:bg-[#e0c69b] group-hover:text-[#24231f]">
+                                                        <ArrowUpRight size={16} />
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        </Link>
+                                    );
+                                })}
                             </div>
-                        </div>
-                    </Link>
 
-                    {/* CATEGORIES CARD */}
-                    <Link
-                        to="/categories"
-                        style={categoryCardStyle}
-                        className="group relative flex min-h-[420px] items-end overflow-hidden border border-[#353630] bg-[#191a19] bg-cover bg-center bg-no-repeat p-8 transition duration-500 hover:border-[#c9a96e] sm:min-h-[480px] sm:p-10"
-                    >
-                        {!categoryWithImage && (
-                            <div className="absolute inset-0 bg-gradient-to-br from-[#292722] to-[#101113]" />
-                        )}
+                            <div className="mt-3 flex items-center justify-between">
+                                <p className="text-[9px] uppercase tracking-[0.2em] text-[#999187]">
+                                    {isCategoryPaused
+                                        ? "Slider Paused"
+                                        : "Explore Our Collections"}
+                                </p>
 
-                        <div className="absolute inset-0 bg-gradient-to-t from-[#0c0d0d]/95 via-[#0c0d0d]/45 to-[#0c0d0d]/10 transition duration-500 group-hover:from-[#0c0d0d]/90" />
+                                <div className="flex gap-2">
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            scrollSlider(
+                                                categorySliderRef,
+                                                "previous"
+                                            )
+                                        }
+                                        aria-label="Previous categories"
+                                        className="flex h-9 w-9 items-center justify-center rounded-full border border-[#d9d2c6] text-[#655d50] transition hover:border-[#a88b5b] hover:bg-[#a88b5b] hover:text-white"
+                                    >
+                                        <ArrowLeft size={16} />
+                                    </button>
 
-                        <div className="relative z-10 w-full">
-
-                            <span className="text-xs tracking-[3px] text-[#c9a96e]">
-                                02 — COLLECTIONS
-                            </span>
-
-                            <h3 className="mt-5 font-serif text-4xl sm:text-5xl">
-                                Categories
-                            </h3>
-
-                            <p className="mt-4 max-w-sm text-sm leading-7 text-[#c2c0b8]">
-                                Explore different categories and find
-                                exactly what you are looking for.
-                            </p>
-
-                            <div className="mt-8 flex items-center justify-between border-t border-white/20 pt-5">
-                                <span className="text-[10px] tracking-[3px] text-[#c9a96e]">
-                                    BROWSE CATEGORIES
-                                </span>
-
-                                <span className="flex h-12 w-12 items-center justify-center rounded-full border border-[#c9a96e]/60 text-xl text-[#c9a96e] transition duration-300 group-hover:bg-[#c9a96e] group-hover:text-[#101113]">
-                                    ↗
-                                </span>
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            scrollSlider(
+                                                categorySliderRef,
+                                                "next"
+                                            )
+                                        }
+                                        aria-label="Next categories"
+                                        className="flex h-9 w-9 items-center justify-center rounded-full border border-[#d9d2c6] text-[#655d50] transition hover:border-[#a88b5b] hover:bg-[#a88b5b] hover:text-white"
+                                    >
+                                        <ArrowRight size={16} />
+                                    </button>
+                                </div>
                             </div>
-                        </div>
-                    </Link>
+                        </>
+                    )}
                 </div>
-
-                {productError && (
-                    <p className="mt-5 text-xs text-red-400">
-                        {productError}
-                    </p>
-                )}
-
-                {categoryError && (
-                    <p className="mt-2 text-xs text-red-400">
-                        {categoryError}
-                    </p>
-                )}
             </section>
 
-            {/* NOVA IMAGE BANNER */}
-            <section className="px-6 pb-20 sm:px-10 lg:px-[0%]">
+            {/* =================================================
+                4. DYNAMIC BRAND SHOWCASE
+                Existing brand API and banner fields maintained.
+            ================================================= */}
 
-                <div className="relative min-h-[580px] overflow-hidden border border-[#353630] bg-[#191a19]">
-
-                    {bannerImage && (
+            <section className="relative isolate overflow-hidden bg-[#171713]">
+                <div className="relative min-h-[430px] sm:min-h-[510px] lg:min-h-[670px]">
+                    {currentBrandImage && (
                         <img
-                            src={bannerImage}
-                            alt="NOVA product collection"
+                            key={currentBrand?.id}
+                            src={currentBrandImage}
+                            alt={currentBrand?.name || "NOVA brand"}
                             onError={(event) => {
                                 event.currentTarget.style.display = "none";
                             }}
-                            className="absolute inset-0 h-full w-full object-cover"
+                            className="absolute inset-0 h-full w-full object-cover object-center transition-opacity duration-700"
                         />
                     )}
 
-                    <div className="absolute inset-0 bg-gradient-to-r from-[#101113]/95 via-[#101113]/75 to-[#101113]/20" />
+                    <div className="absolute inset-0 bg-gradient-to-r from-[#11110f]/90 via-[#11110f]/60 to-[#11110f]/15" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#11110f]/50 to-transparent" />
 
-                    <div className="relative z-10 flex min-h-[480px] items-center px-7 py-16 sm:px-14 lg:px-20">
+                    <div className="relative z-10 mx-auto flex min-h-[430px] max-w-[1440px] items-center px-5 py-16 sm:min-h-[510px] sm:px-10 lg:min-h-[550px] lg:px-16 xl:px-20">
+                        {currentBrand ? (
+                            <div
+                                key={currentBrand.id}
+                                className="max-w-3xl animate-[heroReveal_0.8s_ease-out]"
+                            >
+                                <p className="mb-5 text-[10px] font-semibold uppercase tracking-[0.35em] text-[#d5b982]">
+                                    NOVA BRAND EDIT
+                                </p>
 
-                        <div className="max-w-xl">
+                                <p className="mb-3 text-xs uppercase tracking-[0.25em] text-white/70">
+                                    {currentBrand.name}
+                                </p>
 
-                            <span className="text-[10px] font-semibold tracking-[4px] text-[#c9a96e]">
-                                THE NOVA EXPERIENCE
-                            </span>
+                                <h2 className="font-serif text-4xl leading-[1.1] text-white sm:text-5xl lg:text-7xl">
+                                    {currentBrand.banner_title ||
+                                        currentBrand.name}
+                                    <span className="text-[#d5b982]">.</span>
+                                </h2>
 
-                            <h2 className="mt-6 font-serif text-4xl leading-tight sm:text-5xl lg:text-6xl">
-                                Discover a Different
-                                <br />
-                                Kind of{" "}
-                                <em className="text-[#c9a96e]">
-                                    Luxury.
-                                </em>
-                            </h2>
+                                {currentBrand.banner_description && (
+                                    <p className="mt-5 max-w-xl text-sm leading-7 text-white/75 sm:text-base">
+                                        {currentBrand.banner_description}
+                                    </p>
+                                )}
 
-                            <p className="mt-6 max-w-md text-sm leading-8 text-[#c5c2b9]">
-                                Explore thoughtfully selected collections
-                                designed to make every moment special.
-                            </p>
+                                {/* <Link
+                                    to="/products"
+                                    className="group mt-7 text-white inline-flex items-center gap-4 border border-[#d5b982] px-6 py-3.5 text-[10px] font-semibold uppercase tracking-[0.18em]  transition duration-300 hover:bg-[#d5b982] hover:text-[#171713]"
+                                >
+                                    Explore Collection
 
-                        </div>
-                    </div>
+                                    <ArrowUpRight
+                                        size={16}
+                                        className="transition-transform group-hover:translate-x-1 group-hover:-translate-y-1"
+                                    />
+                                </Link> */}
+                            </div>
+                        ) : (
+                            <div className="max-w-2xl">
+                                <p className="text-[10px] uppercase tracking-[0.35em] text-[#d5b982]">
+                                    DISCOVER NOVA
+                                </p>
 
-                    <div className="absolute bottom-6 right-6 hidden text-[9px] tracking-[3px] text-white/60 md:block">
-                        STYLE · QUALITY · NOVA
-                    </div>
-                </div>
-            </section>
+                                <h2 className="mt-5 font-serif text-4xl text-white sm:text-6xl lg:text-7xl">
+                                    The Art of
+                                    <br />
+                                    <span className="italic text-[#d5b982]">
+                                        Beautiful Style.
+                                    </span>
+                                </h2>
 
-            {/* DYNAMIC CATEGORY PREVIEW - AUTOMATIC HORIZONTAL SCROLL */}
-            <section className="border-t border-[#292a27] px-6 py-24 sm:px-10 lg:px-[10%]">
-
-                <div className="mb-12 flex flex-wrap items-end justify-between gap-5">
-
-                    <div>
-                        <span className="text-[10px] font-semibold tracking-[4px] text-[#c9a96e]">
-                            OUR COLLECTIONS
-                        </span>
-
-                        <h2 className="mt-4 font-serif text-4xl sm:text-5xl">
-                            Explore Categories.
-                        </h2>
-
-                        <p className="mt-4 text-sm text-[#898982]">
-                            Find your favourites from our collections.
-                        </p>
-                    </div>
-
-                    <Link
-                        to="/categories"
-                        className="text-xs tracking-wide text-[#c9a96e] transition hover:text-white"
-                    >
-                        View All Categories →
-                    </Link>
-                </div>
-
-                {/* LOADING */}
-                {loading ? (
-                    <div className="py-16 text-center text-sm text-[#c9a96e]">
-                        Loading categories...
-                    </div>
-                ) : categoryError ? (
-                    <div className="py-12 text-center text-sm text-red-400">
-                        {categoryError}
-                    </div>
-                ) : categories.length === 0 ? (
-                    <div className="border border-[#353630] py-16 text-center text-sm text-[#898982]">
-                        No categories available yet.
-                    </div>
-                ) : (
-
-                    /* AUTOMATIC CATEGORY SLIDER */
-                    <div
-                        ref={categorySliderRef}
-                        onMouseEnter={() =>
-                            setIsCategorySliderPaused(true)
-                        }
-                        onMouseLeave={() =>
-                            setIsCategorySliderPaused(false)
-                        }
-                        onTouchStart={() =>
-                            setIsCategorySliderPaused(true)
-                        }
-                        onTouchEnd={() =>
-                            setIsCategorySliderPaused(false)
-                        }
-                        onTouchCancel={() =>
-                            setIsCategorySliderPaused(false)
-                        }
-                        className="flex snap-x snap-mandatory gap-6 overflow-x-auto pb-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-                        style={{
-                            scrollBehavior: "smooth",
-                            WebkitOverflowScrolling: "touch",
-                        }}
-                    >
-
-                        {/* Duplicate categories to create a continuous loop */}
-                        {[...categories, ...categories].map(
-                            (category, index) => {
-                                const imageUrl = getItemImage(category);
-                                return (
-                                    <Link
-                                        key={`${category.id}-${index}`}
-                                        to={`/categories/${category.id}`}
-                                        data-category-card
-                                        className="group relative h-[350px] w-[270px] flex-none snap-start overflow-hidden border border-[#353630] bg-[#191a19] transition duration-500 hover:border-[#c9a96e] sm:h-[400px] sm:w-[330px]"
-                                    >
-
-                                        {/* CATEGORY IMAGE */}
-                                        {imageUrl && (
-                                            <img
-                                                src={imageUrl}
-                                                alt={category.name}
-                                                onError={(event) => {
-                                                    event.currentTarget.style.display =
-                                                        "none";
-                                                }}
-                                                className="absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-110"
-                                            />
-                                        )}
-
-                                        {/* IMAGE OVERLAY */}
-                                        <div className="absolute inset-0 bg-gradient-to-t from-[#0c0d0d]/95 via-[#0c0d0d]/25 to-transparent" />
-
-                                        {/* CATEGORY DETAILS */}
-                                        <div className="absolute bottom-0 left-0 right-0 p-7">
-
-                                            <span className="text-[9px] font-semibold tracking-[3px] text-[#c9a96e]">
-                                                NOVA COLLECTION
-                                            </span>
-
-                                            <h3 className="mt-3 font-serif text-3xl transition group-hover:text-[#c9a96e]">
-                                                {category.name}
-                                            </h3>
-
-                                            <div className="mt-5 flex items-center justify-between border-t border-white/20 pt-4">
-                                                <span className="text-[10px] tracking-[2px] text-[#c2c0b8]">
-                                                    EXPLORE COLLECTION
-                                                </span>
-
-                                                <span className="flex h-9 w-9 items-center justify-center rounded-full border border-[#c9a96e]/60 text-[#c9a96e] transition group-hover:bg-[#c9a96e] group-hover:text-[#101113]">
-                                                    ↗
-                                                </span>
-                                            </div>
-                                        </div>
-                                    </Link>
-                                );
-                            }
+                                <p className="mt-5 max-w-lg text-sm leading-7 text-white/70">
+                                    Discover carefully selected brands and
+                                    collections.
+                                </p>
+                            </div>
                         )}
-
                     </div>
-                )}
 
-                <div className="mt-5 flex items-center justify-between text-[9px] tracking-[2px] text-[#85847d]">
-                    <span>DISCOVER NOVA COLLECTIONS</span>
+                    {/* BRAND SLIDER CONTROLS */}
 
-                    <span className="text-[#c9a96e]">
-                        {isCategorySliderPaused
-                            ? "PAUSED"
-                            : "AUTO EXPLORING →"}
-                    </span>
+                    {brands.length > 1 && (
+                        <>
+                            <div className="absolute bottom-7 right-5 z-20 flex gap-2 sm:right-10 lg:right-16 xl:right-20">
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        setCurrentBrandIndex((previous) =>
+                                            (previous - 1 + brands.length) %
+                                            brands.length
+                                        )
+                                    }
+                                    aria-label="Previous brand"
+                                    className="flex h-10 w-10 items-center justify-center rounded-full border border-white/50 text-white transition hover:border-[#d5b982] hover:bg-[#d5b982] hover:text-[#171713]"
+                                >
+                                    <ArrowLeft size={16} />
+                                </button>
+
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        setCurrentBrandIndex((previous) =>
+                                            (previous + 1) % brands.length
+                                        )
+                                    }
+                                    aria-label="Next brand"
+                                    className="flex h-10 w-10 items-center justify-center rounded-full border border-white/50 text-white transition hover:border-[#d5b982] hover:bg-[#d5b982] hover:text-[#171713]"
+                                >
+                                    <ArrowRight size={16} />
+                                </button>
+                            </div>
+
+                            <div className="absolute bottom-11 left-5 z-20 flex items-center gap-2 sm:left-10 lg:left-16 xl:left-20">
+                                {brands.map((brand, index) => (
+                                    <button
+                                        key={brand.id}
+                                        type="button"
+                                        onClick={() =>
+                                            setCurrentBrandIndex(index)
+                                        }
+                                        aria-label={`Show ${brand.name}`}
+                                        className={`h-[3px] transition-all duration-500 ${
+                                            index === currentBrandIndex
+                                                ? "w-10 bg-[#d5b982]"
+                                                : "w-4 bg-white/50"
+                                        }`}
+                                    />
+                                ))}
+                            </div>
+                        </>
+                    )}
                 </div>
             </section>
 
-            {/* FOOTER */}
-            <footer className="border-t border-[#292a27] bg-[#0c0d0d] px-6 pt-16 sm:px-10 lg:px-[10%]">
+            {/* =================================================
+                5. TRENDING NOW
+                Single horizontal row only.
+            ================================================= */}
 
-                <div className="grid gap-12 pb-14 sm:grid-cols-2 lg:grid-cols-4">
+            <section className="bg-[#eeece6] py-12 sm:py-16 lg:py-[72px]">
+                <div className="mx-auto max-w-[1440px] px-5 sm:px-10 lg:px-16 xl:px-20">
+                    <SectionHeading
+                        eyebrow="THE NOVA SELECTION"
+                        title="Trending Now"
+                        description="Explore pieces worth adding to your collection."
+                        link="/products"
+                        linkText="Shop All Products"
+                    />
 
-                    {/* BRAND */}
-                    <div>
-                        <Link
-                            to="/"
-                            className="font-serif text-4xl tracking-[3px]"
-                        >
-                            NOVA<span className="text-[#c9a96e]">.</span>
-                        </Link>
-
-                        <p className="mt-6 max-w-xs text-xs leading-7 text-[#85847d]">
-                            Discover more. Experience better.
-                            <br />
-                            Your destination for a better shopping experience.
+                    {loading ? (
+                        <div className="flex gap-5 overflow-hidden">
+                            {[1, 2, 3, 4].map((item) => (
+                                <div
+                                    key={item}
+                                    className="h-[340px] min-w-[220px] flex-1 animate-pulse bg-[#e1ddd4] sm:h-[390px]"
+                                />
+                            ))}
+                        </div>
+                    ) : productError ? (
+                        <p className="py-8 text-center text-sm text-red-500">
+                            {productError}
                         </p>
-                    </div>
+                    ) : products.length === 0 ? (
+                        <p className="py-8 text-center text-sm text-[#89847b]">
+                            No products available yet.
+                        </p>
+                    ) : (
+                        <>
+                            <div
+                                ref={productSliderRef}
+                                onMouseEnter={() =>
+                                    setIsProductPaused(true)
+                                }
+                                onMouseLeave={() =>
+                                    setIsProductPaused(false)
+                                }
+                                onTouchStart={() =>
+                                    setIsProductPaused(true)
+                                }
+                                onTouchEnd={() =>
+                                    setIsProductPaused(false)
+                                }
+                                className="flex flex-nowrap gap-5 overflow-x-auto pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                                style={{
+                                    scrollSnapType: "x mandatory",
+                                    WebkitOverflowScrolling: "touch",
+                                }}
+                            >
+                                {products.map((product) => {
+                                    const imageUrl = getItemImage(product);
+                                    const price = getProductPrice(product);
+                                    const mrp = getProductMrp(product);
 
-                    {/* EXPLORE */}
-                    <div>
-                        <h3 className="mb-6 text-[10px] font-bold tracking-[3px] text-[#c9a96e]">
-                            EXPLORE
-                        </h3>
+                                    return (
+                                        <Link
+                                            key={product.id}
+                                            to={`/products/${product.id}`}
+                                            data-product-card
+                                            className="group w-[220px] flex-none snap-start sm:w-[255px] lg:w-[275px]"
+                                        >
+                                            <div className="relative aspect-[3/4] overflow-hidden bg-[#e5e0d7]">
+                                                {imageUrl ? (
+                                                    <img
+                                                        src={imageUrl}
+                                                        alt={product.name}
+                                                        loading="lazy"
+                                                        onError={(event) => {
+                                                            event.currentTarget.style.display = "none";
+                                                        }}
+                                                        className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+                                                    />
+                                                ) : (
+                                                    <div className="flex h-full items-center justify-center text-xs text-[#999187]">
+                                                        Image unavailable
+                                                    </div>
+                                                )}
 
-                        <div className="flex flex-col gap-4 text-xs text-[#aaa9a2]">
+                                                <span className="absolute left-3 top-3 bg-white/90 px-3 py-2 text-[8px] font-bold uppercase tracking-[0.18em] text-[#4a4439]">
+                                                    Trending
+                                                </span>
+
+                                                <div className="absolute bottom-3 right-3 flex h-10 w-10 translate-y-3 items-center justify-center rounded-full bg-white text-[#292720] opacity-0 shadow-lg transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100">
+                                                    <ArrowUpRight size={17} />
+                                                </div>
+                                            </div>
+
+                                            <div className="pt-3">
+                                                {product.brand?.name && (
+                                                    <p className="text-[9px] font-semibold uppercase tracking-[0.2em] text-[#a18a65]">
+                                                        {product.brand.name}
+                                                    </p>
+                                                )}
+
+                                                <h3 className="mt-1.5 line-clamp-1 text-sm font-medium text-[#292720] transition-colors group-hover:text-[#a88b5b]">
+                                                    {product.name}
+                                                </h3>
+
+                                                <div className="mt-2 flex flex-wrap items-center gap-2">
+                                                    {price !== null && (
+                                                        <span className="text-sm font-semibold text-[#292720]">
+                                                            {formatPrice(price)}
+                                                        </span>
+                                                    )}
+
+                                                    {mrp !== null &&
+                                                        Number(mrp) >
+                                                            Number(price) && (
+                                                            <span className="text-xs text-[#999187] line-through">
+                                                                {formatPrice(mrp)}
+                                                            </span>
+                                                        )}
+                                                </div>
+                                            </div>
+                                        </Link>
+                                    );
+                                })}
+                            </div>
+
+                            <div className="mt-3 flex items-center justify-between">
+                                <p className="text-[9px] uppercase tracking-[0.2em] text-[#89847b]">
+                                    {isProductPaused
+                                        ? "Slider Paused"
+                                        : "Discover Trending Pieces"}
+                                </p>
+
+                                <div className="flex gap-2">
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            scrollSlider(
+                                                productSliderRef,
+                                                "previous"
+                                            )
+                                        }
+                                        aria-label="Previous products"
+                                        className="flex h-9 w-9 items-center justify-center rounded-full border border-[#d2cbbf] text-[#655d50] transition hover:border-[#a88b5b] hover:bg-[#a88b5b] hover:text-white"
+                                    >
+                                        <ArrowLeft size={16} />
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            scrollSlider(
+                                                productSliderRef,
+                                                "next"
+                                            )
+                                        }
+                                        aria-label="Next products"
+                                        className="flex h-9 w-9 items-center justify-center rounded-full border border-[#d2cbbf] text-[#655d50] transition hover:border-[#a88b5b] hover:bg-[#a88b5b] hover:text-white"
+                                    >
+                                        <ArrowRight size={16} />
+                                    </button>
+                                </div>
+                            </div>
+                        </>
+                    )}
+                </div>
+            </section>
+
+            {/* =================================================
+                6. FOOTER
+            ================================================= */}
+
+            <footer className="bg-[#171713] text-white">
+                <div className="mx-auto max-w-[1440px] px-5 pb-7 pt-12 sm:px-10 sm:pt-14 lg:px-16 xl:px-20">
+                    <div className="grid gap-9 border-b border-white/10 pb-10 sm:grid-cols-2 lg:grid-cols-4">
+                        {/* BRAND */}
+
+                        <div>
                             <Link
                                 to="/"
-                                className="transition hover:text-[#c9a96e]"
+                                className="font-serif text-4xl tracking-[0.15em]"
                             >
-                                Home
+                                NOVA<span className="text-[#d5b982]">.</span>
                             </Link>
 
-                            <Link
-                                to="/products"
-                                className="transition hover:text-[#c9a96e]"
-                            >
-                                Products
-                            </Link>
+                            <p className="mt-4 max-w-xs text-xs leading-7 text-white/55">
+                                Discover more. Experience better.
+                                Your destination for thoughtfully selected
+                                collections and everyday elegance.
+                            </p>
+                        </div>
 
-                            <Link
-                                to="/categories"
-                                className="transition hover:text-[#c9a96e]"
-                            >
-                                Categories
-                            </Link>
+                        {/* EXPLORE */}
+
+                        <div>
+                            <h3 className="mb-5 text-[10px] font-bold uppercase tracking-[0.25em] text-[#d5b982]">
+                                Explore
+                            </h3>
+
+                            <div className="flex flex-col gap-3 text-xs text-white/65">
+                                <Link
+                                    to="/"
+                                    className="transition hover:text-[#d5b982]"
+                                >
+                                    Home
+                                </Link>
+
+                                <Link
+                                    to="/products"
+                                    className="transition hover:text-[#d5b982]"
+                                >
+                                    Products
+                                </Link>
+
+                                <Link
+                                    to="/categories"
+                                    className="transition hover:text-[#d5b982]"
+                                >
+                                    Categories
+                                </Link>
+                            </div>
+                        </div>
+
+                        {/* DISCOVER */}
+
+                        <div>
+                            <h3 className="mb-5 text-[10px] font-bold uppercase tracking-[0.25em] text-[#d5b982]">
+                                Discover
+                            </h3>
+
+                            <div className="flex flex-col gap-3 text-xs text-white/65">
+                                <Link
+                                    to="/products"
+                                    className="transition hover:text-[#d5b982]"
+                                >
+                                    Trending Now
+                                </Link>
+
+                                <Link
+                                    to="/categories"
+                                    className="transition hover:text-[#d5b982]"
+                                >
+                                    Shop by Category
+                                </Link>
+
+                                <Link
+                                    to="/products"
+                                    className="transition hover:text-[#d5b982]"
+                                >
+                                    Explore Collection
+                                </Link>
+                            </div>
+                        </div>
+
+                        {/* CONTACT */}
+
+                        <div>
+                            <h3 className="mb-5 text-[10px] font-bold uppercase tracking-[0.25em] text-[#d5b982]">
+                                Get in Touch
+                            </h3>
+
+                            <div className="flex flex-col gap-3 text-xs text-white/65">
+                                <a
+                                    href="mailto:support@nova.com"
+                                    className="transition hover:text-[#d5b982]"
+                                >
+                                    support@nova.com
+                                </a>
+
+                                <a
+                                    href="https://www.instagram.com/"
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="transition hover:text-[#d5b982]"
+                                >
+                                    Instagram ↗
+                                </a>
+                            </div>
                         </div>
                     </div>
 
-                    {/* QUICK LINKS */}
-                    <div>
-                        <h3 className="mb-6 text-[10px] font-bold tracking-[3px] text-[#c9a96e]">
-                            QUICK LINKS
-                        </h3>
+                    {/* FOOTER BOTTOM */}
 
-                        <div className="flex flex-col gap-4 text-xs text-[#aaa9a2]">
-                            <Link
-                                to="/products"
-                                className="transition hover:text-[#c9a96e]"
-                            >
-                                New Arrivals
-                            </Link>
+                    <div className="flex flex-col items-center justify-between gap-4 pt-6 text-center sm:flex-row sm:text-left">
+                        <p className="text-[10px] text-white/45">
+                            © 2026 NOVA. All rights reserved.
+                        </p>
 
-                            <Link
-                                to="/products"
-                                className="transition hover:text-[#c9a96e]"
-                            >
-                                Collections
-                            </Link>
+                        <p className="text-[9px] uppercase tracking-[0.2em] text-white/40">
+                            Made for a better experience.
+                        </p>
 
-                            <Link
-                                to="/categories"
-                                className="transition hover:text-[#c9a96e]"
-                            >
-                                Browse Categories
-                            </Link>
-                        </div>
+                        <button
+                            type="button"
+                            onClick={() =>
+                                window.scrollTo({
+                                    top: 0,
+                                    behavior: "smooth",
+                                })
+                            }
+                            className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#d5b982] transition hover:text-white"
+                        >
+                            Back to Top ↑
+                        </button>
                     </div>
-
-                    {/* CONTACT */}
-                    <div>
-                        <h3 className="mb-6 text-[10px] font-bold tracking-[3px] text-[#c9a96e]">
-                            GET IN TOUCH
-                        </h3>
-
-                        <div className="flex flex-col gap-4 text-xs text-[#aaa9a2]">
-                            <a
-                                href="mailto:support@nova.com"
-                                className="transition hover:text-[#c9a96e]"
-                            >
-                                Email Us
-                            </a>
-
-                            <a
-                                href="https://www.instagram.com/"
-                                target="_blank"
-                                rel="noreferrer"
-                                className="transition hover:text-[#c9a96e]"
-                            >
-                                Instagram ↗
-                            </a>
-                        </div>
-                    </div>
-                </div>
-
-                {/* FOOTER BOTTOM */}
-                <div className="flex flex-col items-center justify-between gap-5 border-t border-[#292a27] py-7 text-center sm:flex-row sm:text-left">
-
-                    <span className="text-[10px] text-[#85847d]">
-                        © 2026 NOVA. All rights reserved.
-                    </span>
-
-                    <p className="text-[9px] tracking-[2px] text-[#85847d]">
-                        MADE FOR A BETTER EXPERIENCE.
-                    </p>
-
-                    <button
-                        type="button"
-                        onClick={() =>
-                            window.scrollTo({
-                                top: 0,
-                                behavior: "smooth",
-                            })
-                        }
-                        className="text-[10px] tracking-[2px] text-[#c9a96e] transition hover:text-white"
-                    >
-                        BACK TO TOP ↑
-                    </button>
                 </div>
             </footer>
+
+            {/* ANIMATIONS */}
+
+            <style>
+                {`
+                    @keyframes heroReveal {
+                        from {
+                            opacity: 0;
+                            transform: translateY(22px);
+                        }
+                        to {
+                            opacity: 1;
+                            transform: translateY(0);
+                        }
+                    }
+
+                    @media (prefers-reduced-motion: reduce) {
+                        *,
+                        *::before,
+                        *::after {
+                            scroll-behavior: auto !important;
+                            animation-duration: 0.01ms !important;
+                            transition-duration: 0.01ms !important;
+                        }
+                    }
+                `}
+            </style>
         </div>
     );
 }

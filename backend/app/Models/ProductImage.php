@@ -13,11 +13,13 @@ class ProductImage extends Model
         'product_variant_id',
         'image',
         'is_primary',
+        'is_active',
         'sort_order',
     ];
 
     protected $casts = [
         'is_primary' => 'boolean',
+        'is_active' => 'boolean',
         'sort_order' => 'integer',
     ];
 

@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 
 import {
-    getProductById,
+     getAdminProductById,
     updateProduct,
 } from "../../../services/productService";
 
@@ -105,7 +105,7 @@ function EditProduct() {
                     groupResponse,
                     subcategoryResponse,
                 ] = await Promise.all([
-                    getProductById(id),
+                    getAdminProductById(id),
                     getBrands(),
                     getCategories(),
                     getSubcategoryGroups(),
@@ -273,6 +273,37 @@ function EditProduct() {
 
         setDeletedImageIds((prev) => [...prev, imageId]);
     };
+
+
+// Update existing common product image status
+const handleCommonImageStatus = (imageId, status) => {
+    setExistingImages((prev) =>
+        prev.map((image) =>
+            image.id === imageId
+                ? { ...image, is_active: status === "1" }
+                : image
+        )
+    );
+};
+
+// Update existing variant image status
+const handleVariantImageStatus = (variantIndex, imageId, status) => {
+    setVariants((prev) =>
+        prev.map((variant, index) =>
+            index === variantIndex
+                ? {
+                      ...variant,
+                      existingImages: variant.existingImages.map((image) =>
+                          image.id === imageId
+                              ? { ...image, is_active: status === "1" }
+                              : image
+                      ),
+                  }
+                : variant
+        )
+    );
+};
+
 
     // Add a new product variant
     const addVariant = () => {
@@ -450,6 +481,26 @@ function EditProduct() {
                     imageId
                 );
             });
+
+
+// Send existing common product image statuses
+existingImages.forEach((image) => {
+    data.append(
+        `image_statuses[${image.id}]`,
+        image.is_active ? "1" : "0"
+    );
+});
+
+// Send existing variant image statuses
+variants.forEach((variant) => {
+    variant.existingImages.forEach((image) => {
+        data.append(
+            `image_statuses[${image.id}]`,
+            image.is_active ? "1" : "0"
+        );
+    });
+});
+
 
             // Existing variants to delete
             deletedVariantIds.forEach((variantId, index) => {
@@ -893,6 +944,25 @@ function EditProduct() {
                                             </span>
                                         )}
 
+
+<div className="border-t border-[#353630] p-2">
+    <label className="mb-1 block text-[10px] text-gray-400">
+        Image Status
+    </label>
+
+    <select
+        value={image.is_active === false ? "0" : "1"}
+        onChange={(e) =>
+            handleCommonImageStatus(image.id, e.target.value)
+        }
+        className="w-full rounded border border-[#353630] bg-[#18191b] px-2 py-1.5 text-xs text-white outline-none focus:border-[#c9a96e]"
+    >
+        <option value="1">Active</option>
+        <option value="0">Inactive</option>
+    </select>
+</div>
+
+
                                         <button
                                             type="button"
                                             onClick={() =>
@@ -1202,7 +1272,27 @@ function EditProduct() {
                                                             src={image.image_url}
                                                             alt="Variant"
                                                             className="h-32 w-full bg-[#18191b] object-contain p-2"
+                                                             
                                                         />
+
+
+<div className="border-t border-[#353630] p-2">
+    <label className="mb-1 block text-[10px] text-gray-400">
+        Image Status
+    </label>
+
+    <select
+        value={image.is_active === false ? "0" : "1"}
+        onChange={(e) =>
+            handleVariantImageStatus(index, image.id, e.target.value)
+        }
+        className="w-full rounded border border-[#353630] bg-[#18191b] px-2 py-1.5 text-xs text-white outline-none focus:border-[#c9a96e]"
+    >
+        <option value="1">Active</option>
+        <option value="0">Inactive</option>
+    </select>
+</div>
+
 
                                                         <button
                                                             type="button"

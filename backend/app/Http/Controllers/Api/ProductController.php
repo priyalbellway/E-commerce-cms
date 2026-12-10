@@ -105,9 +105,71 @@ class ProductController extends Controller
     }
 
 
-      
-    // 1. Get all products with images and variants
-    public function index()
+// Relationships for customer website (active data only)
+private function publicProductRelations()
+{
+    return [
+        'brand:id,name,slug',
+        'category',
+        'subcategoryGroup',
+        'subcategory',
+        'images' => function ($query) {
+            $query->where('is_active', true);
+        },
+        'variants' => function ($query) {
+            $query->where('status', true)
+                ->with([
+                    'images' => function ($imageQuery) {
+                        $imageQuery->where('is_active', true);
+                    }
+                ]);
+        },
+    ];
+}
+
+
+   
+ // Get active products with active images and variants
+public function index()
+{
+    $products = Product::with($this->publicProductRelations())
+        ->where('status', true)
+        ->latest()
+        ->get();
+
+    $products->each(function ($product) {
+        $this->addImageUrl($product);
+    });
+
+    return response()->json([
+        'status' => true,
+        'message' => 'Products fetched successfully',
+        'data' => $products
+    ], 200);
+}
+
+
+    
+// Get single active product with active images and variants
+public function show($id)
+{
+    $product = Product::with($this->publicProductRelations())
+        ->where('status', true)
+        ->findOrFail($id);
+
+    $this->addImageUrl($product);
+
+    return response()->json([
+        'status' => true,
+        'message' => 'Product fetched successfully',
+        'data' => $product
+    ], 200);
+}
+
+
+     
+    // ADMIN: Get all products, including inactive images and variants
+    public function adminIndex()
     {
         $products = Product::with($this->productRelations())
             ->latest()
@@ -119,13 +181,13 @@ class ProductController extends Controller
 
         return response()->json([
             'status' => true,
-            'message' => 'Products fetched successfully',
+            'message' => 'Admin products fetched successfully',
             'data' => $products
         ], 200);
     }
 
-    // 2. Get single product with images and variants
-    public function show($id)
+    // ADMIN: Get single product with all images and variants
+    public function adminShow($id)
     {
         $product = Product::with($this->productRelations())
             ->findOrFail($id);
@@ -134,11 +196,10 @@ class ProductController extends Controller
 
         return response()->json([
             'status' => true,
-            'message' => 'Product fetched successfully',
+            'message' => 'Admin product fetched successfully',
             'data' => $product
         ], 200);
     }
-
 
     
 
@@ -328,6 +389,8 @@ public function store(Request $request)
 
             'delete_image_ids' => 'sometimes|array',
             'delete_image_ids.*' => 'integer',
+            'image_statuses' => 'sometimes|array',
+'image_statuses.*' => 'required|boolean',
         ]);
 
         // Validate category hierarchy if changed
@@ -372,13 +435,14 @@ public function store(Request $request)
         $deleteVariantImageIds = $validated['delete_variant_image_ids'] ?? [];
         $deleteVariantIds = $validated['delete_variant_ids'] ?? [];
         $deleteImageIds = $validated['delete_image_ids'] ?? [];
-
+         $imageStatuses = $validated['image_statuses'] ?? [];
         unset(
             $validated['images'],
             $validated['variants'],
             $validated['delete_variant_ids'],
             $validated['delete_image_ids'],
-            $validated['delete_variant_image_ids']
+            $validated['delete_variant_image_ids'],
+            $validated['image_statuses']
         );
 
         $uploadedFiles = [];
@@ -395,6 +459,7 @@ public function store(Request $request)
                 $deleteVariantIds,
                 $deleteVariantImageIds,
                 $deleteImageIds,
+                $imageStatuses,
                 &$uploadedFiles,
                 &$filesToDelete,
                 &$newLegacyImage
@@ -414,6 +479,16 @@ public function store(Request $request)
                 }
 
                 $product->update($validated);
+
+                // Update individual common and variant image statuses
+foreach ($imageStatuses as $imageId => $isActive) {
+    $image = ProductImage::where('product_id', $product->id)
+        ->findOrFail($imageId);
+
+    $image->update([
+        'is_active' => $isActive,
+    ]);
+}   
 
                 // Delete selected common or variant images
                 foreach ($deleteImageIds as $imageId) {

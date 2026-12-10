@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\BrandController;
 use App\Http\Controllers\Api\SubcategoryController;
 use App\Http\Controllers\Api\SubcategoryGroupController;
 use App\Http\Controllers\Api\CartController;
+use App\Http\Controllers\Api\SiteContentController;
 
 // PUBLIC AUTH ROUTES
 Route::post('/register', [AuthController::class, 'register']);
@@ -34,6 +35,9 @@ Route::get('/categories/{id}', [CategoryController::class, 'show']);
 
 // PUBLIC BRAND ROUTES
 Route::get('/active-brands', [BrandController::class, 'activeBrands']);
+
+// PUBLIC SITE-CONTENT ROUTES
+Route::get('/site-contents', [SiteContentController::class, 'index']);
 
 // AUTHENTICATED ROUTES
 Route::middleware('auth:sanctum')->group(function () {
@@ -97,6 +101,14 @@ Route::middleware('permission:delete-categories')->group(function () {
         [SubcategoryGroupController::class, 'destroy']
     );
 
+
+    // ADMIN PRODUCT VIEW ROUTES
+    Route::middleware('permission:view-products')->group(function () {
+        Route::get('/admin/products', [ProductController::class, 'adminIndex']);
+        Route::get('/admin/products/{id}', [ProductController::class, 'adminShow']);
+    });
+
+
     // PRODUCT MANAGEMENT
     Route::middleware('permission:create-products')->post(
         '/products',
@@ -128,4 +140,12 @@ Route::middleware('permission:delete-categories')->group(function () {
         '/categories/{id}',
         [CategoryController::class, 'destroy']
     );
+
+    // Website Content Management
+Route::middleware('permission:manage-site-content')->group(function () {
+    Route::get('/admin/site-contents', [SiteContentController::class, 'adminIndex']);
+    Route::post('/admin/site-contents', [SiteContentController::class, 'store']);
+    Route::put('/admin/site-contents/{id}', [SiteContentController::class, 'update']);
+    Route::delete('/admin/site-contents/{id}', [SiteContentController::class, 'destroy']);
+});
 });

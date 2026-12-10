@@ -9,15 +9,16 @@ import { getCategories } from "../../../services/categoryService";
 function Categories() {
     const [categories, setCategories] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+
     // Always open Categories page from the top
     useEffect(() => {
-    window.scrollTo({
-        top: 0,
-        left: 0,
-        behavior: "instant",
-    });
-}, []);
-    const [error, setError] = useState("");
+        window.scrollTo({
+            top: 0,
+            left: 0,
+            behavior: "instant",
+        });
+    }, []);
 
     const API_URL = (
         import.meta.env.VITE_API_BASE_URL ||
@@ -105,11 +106,11 @@ function Categories() {
     };
 
     return (
-        <div className="min-h-screen bg-[#101113] font-sans text-[#f4f1e9]">
+        <div className="min-h-screen bg-[#f8f7f4] font-sans text-[#24231f]">
 
             <Navbar />
 
-            <main className="relative z-0 mx-auto w-full max-w-[1450px] px-5 pb-16 pt-20 sm:px-8 sm:pt-24 lg:px-12 lg:pt-28">
+            <main className="relative z-0 mx-auto w-full max-w-[1440px] px-5 pb-16 pt-24 sm:px-10 sm:pt-28 lg:px-16 lg:pt-32 xl:px-20">
 
                 {/* LOADING */}
                 {loading ? (
@@ -118,7 +119,7 @@ function Categories() {
                         {[1, 2, 3, 4].map((item) => (
                             <div
                                 key={item}
-                                className="aspect-[4/5] animate-pulse bg-[#191a19]"
+                                className="aspect-[4/5] animate-pulse bg-[#eeece6]"
                             />
                         ))}
                     </div>
@@ -126,26 +127,31 @@ function Categories() {
                 ) : error ? (
 
                     <div className="py-24 text-center">
-                        <p className="text-sm text-red-400">
+
+                        <p className="text-sm text-red-500">
                             {error}
                         </p>
+
                     </div>
 
                 ) : categories.length === 0 ? (
 
                     <div className="py-24 text-center">
+
                         <Layers3
                             size={35}
+                            strokeWidth={1.3}
                             className="mx-auto text-[#c9a96e]"
                         />
 
-                        <h2 className="mt-4 font-serif text-2xl">
+                        <h2 className="mt-5 font-serif text-2xl text-[#24231f]">
                             No Categories Found
                         </h2>
 
-                        <p className="mt-2 text-xs text-[#898982]">
+                        <p className="mt-3 text-xs text-[#99958b]">
                             New collections will appear here soon.
                         </p>
+
                     </div>
 
                 ) : (
@@ -169,42 +175,47 @@ function Categories() {
 
                                     {/* CATEGORY IMAGE */}
                                     <div
-                                        className={`relative ${getImageRatio()} overflow-hidden border border-[#292a27] bg-[#191a19]`}
+                                        className={`relative ${getImageRatio()} overflow-hidden bg-[#eeece6]`}
                                     >
 
                                         {imageUrl ? (
+
                                             <img
                                                 src={imageUrl}
                                                 alt={category.name}
                                                 loading="lazy"
-                                                className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
+                                                className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
                                             />
+
                                         ) : (
+
                                             <div className="flex h-full items-center justify-center">
                                                 <Layers3
                                                     size={35}
+                                                    strokeWidth={1.2}
                                                     className="text-[#c9a96e]"
                                                 />
                                             </div>
+
                                         )}
 
-                                        {/* IMAGE OVERLAY */}
-                                        <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/5 to-transparent" />
+                                        {/* SOFT IMAGE OVERLAY */}
+                                        <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-black/5 transition duration-500 group-hover:from-black/75" />
 
                                         {/* COLLECTION NUMBER */}
-                                        <span className="absolute left-3 top-3 bg-[#101113]/80 px-2.5 py-1.5 text-[8px] tracking-[2px] text-[#c9a96e]">
+                                        <span className="absolute left-3 top-3 bg-[#f8f7f4]/90 px-2.5 py-1.5 text-[8px] font-semibold tracking-[1.8px] text-[#a88b5b] sm:left-4 sm:top-4">
                                             COLLECTION {String(index + 1).padStart(2, "0")}
                                         </span>
 
                                         {/* CATEGORY NAME */}
-                                        <div className="absolute bottom-4 left-3 right-3 flex items-end justify-between gap-2 sm:left-4 sm:right-4">
+                                        <div className="absolute bottom-4 left-3 right-3 flex items-end justify-between gap-2 sm:bottom-5 sm:left-4 sm:right-4">
 
-                                            <span className="min-w-0 truncate font-serif text-lg text-white sm:text-xl">
+                                            <span className="min-w-0 truncate font-serif text-lg text-white sm:text-xl lg:text-2xl">
                                                 {category.name}
                                             </span>
 
-                                            <span className="flex h-8 w-8 shrink-0 items-center justify-center border border-white/40 text-white transition group-hover:border-[#c9a96e] group-hover:bg-[#c9a96e] group-hover:text-[#101113]">
-                                                <ArrowUpRight size={15} />
+                                            <span className="flex h-8 w-8 shrink-0 items-center justify-center border border-white/60 text-white transition duration-300 group-hover:border-[#c9a96e] group-hover:bg-[#c9a96e] group-hover:text-white">
+                                                <ArrowUpRight size={15} strokeWidth={1.6} />
                                             </span>
 
                                         </div>
@@ -212,10 +223,16 @@ function Categories() {
                                     </div>
 
                                     {/* CATEGORY INFORMATION */}
-                                    <div className="flex items-center gap-2 pt-3">
-                                        <p className="truncate text-[10px] tracking-[1px] text-[#aaa9a2]">
+                                    <div className="flex items-start justify-between gap-3 border-b border-[#e5e1d8] py-3">
+
+                                        <p className="min-w-0 text-[10px] leading-5 text-[#858176] sm:text-[11px]">
                                             {category.description || "Explore Collection"}
                                         </p>
+
+                                        <span className="shrink-0 text-[9px] font-medium tracking-wider text-[#a88b5b] transition group-hover:text-[#24231f]">
+                                            EXPLORE
+                                        </span>
+
                                     </div>
 
                                 </Link>
@@ -229,136 +246,143 @@ function Categories() {
             </main>
 
             {/* FOOTER */}
-            <footer className="border-t border-[#292a27] bg-[#0c0d0d] px-6 pt-16 sm:px-10 lg:px-[10%]">
+            <footer className="bg-[#171713] text-white">
 
-                <div className="grid gap-12 pb-14 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="mx-auto max-w-[1440px] px-5 pb-7 pt-12 sm:px-10 sm:pt-14 lg:px-16 xl:px-20">
 
-                    {/* BRAND */}
-                    <div>
-                        <Link
-                            to="/"
-                            className="font-serif text-4xl tracking-[3px]"
-                        >
-                            NOVA<span className="text-[#c9a96e]">.</span>
-                        </Link>
+                    <div className="grid gap-9 border-b border-white/10 pb-10 sm:grid-cols-2 lg:grid-cols-4">
 
-                        <p className="mt-6 max-w-xs text-xs leading-7 text-[#85847d]">
-                            Discover more. Experience better.
-                            <br />
-                            Your destination for a better shopping experience.
-                        </p>
-                    </div>
-
-                    {/* EXPLORE */}
-                    <div>
-                        <h3 className="mb-6 text-[10px] font-bold tracking-[3px] text-[#c9a96e]">
-                            EXPLORE
-                        </h3>
-
-                        <div className="flex flex-col gap-4 text-xs text-[#aaa9a2]">
+                        {/* BRAND */}
+                        <div>
                             <Link
                                 to="/"
-                                className="transition hover:text-[#c9a96e]"
+                                className="font-serif text-4xl tracking-[0.15em]"
                             >
-                                Home
+                                NOVA<span className="text-[#d5b982]">.</span>
                             </Link>
 
-                            <Link
-                                to="/products"
-                                className="transition hover:text-[#c9a96e]"
-                            >
-                                Products
-                            </Link>
-
-                            <Link
-                                to="/categories"
-                                className="transition hover:text-[#c9a96e]"
-                            >
-                                Categories
-                            </Link>
+                            <p className="mt-4 max-w-xs text-xs leading-7 text-white/55">
+                                Discover more. Experience better.
+                                Your destination for thoughtfully selected
+                                collections and everyday elegance.
+                            </p>
                         </div>
+
+                        {/* EXPLORE */}
+                        <div>
+                            <h3 className="mb-5 text-[10px] font-bold uppercase tracking-[0.25em] text-[#d5b982]">
+                                Explore
+                            </h3>
+
+                            <div className="flex flex-col gap-3 text-xs text-white/65">
+                                <Link
+                                    to="/"
+                                    className="transition hover:text-[#d5b982]"
+                                >
+                                    Home
+                                </Link>
+
+                                <Link
+                                    to="/products"
+                                    className="transition hover:text-[#d5b982]"
+                                >
+                                    Products
+                                </Link>
+
+                                <Link
+                                    to="/categories"
+                                    className="transition hover:text-[#d5b982]"
+                                >
+                                    Categories
+                                </Link>
+                            </div>
+                        </div>
+
+                        {/* DISCOVER */}
+                        <div>
+                            <h3 className="mb-5 text-[10px] font-bold uppercase tracking-[0.25em] text-[#d5b982]">
+                                Discover
+                            </h3>
+
+                            <div className="flex flex-col gap-3 text-xs text-white/65">
+                                <Link
+                                    to="/products"
+                                    className="transition hover:text-[#d5b982]"
+                                >
+                                    Trending Now
+                                </Link>
+
+                                <Link
+                                    to="/categories"
+                                    className="transition hover:text-[#d5b982]"
+                                >
+                                    Shop by Category
+                                </Link>
+
+                                <Link
+                                    to="/products"
+                                    className="transition hover:text-[#d5b982]"
+                                >
+                                    Explore Collection
+                                </Link>
+                            </div>
+                        </div>
+
+                        {/* CONTACT */}
+                        <div>
+                            <h3 className="mb-5 text-[10px] font-bold uppercase tracking-[0.25em] text-[#d5b982]">
+                                Get in Touch
+                            </h3>
+
+                            <div className="flex flex-col gap-3 text-xs text-white/65">
+                                <a
+                                    href="mailto:support@nova.com"
+                                    className="transition hover:text-[#d5b982]"
+                                >
+                                    support@nova.com
+                                </a>
+
+                                <a
+                                    href="https://www.instagram.com/"
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="transition hover:text-[#d5b982]"
+                                >
+                                    Instagram ↗
+                                </a>
+                            </div>
+                        </div>
+
                     </div>
 
-                    {/* QUICK LINKS */}
-                    <div>
-                        <h3 className="mb-6 text-[10px] font-bold tracking-[3px] text-[#c9a96e]">
-                            QUICK LINKS
-                        </h3>
+                    {/* FOOTER BOTTOM */}
+                    <div className="flex flex-col items-center justify-between gap-4 pt-6 text-center sm:flex-row sm:text-left">
 
-                        <div className="flex flex-col gap-4 text-xs text-[#aaa9a2]">
-                            <Link
-                                to="/products"
-                                className="transition hover:text-[#c9a96e]"
-                            >
-                                New Arrivals
-                            </Link>
+                        <p className="text-[10px] text-white/45">
+                            © 2026 NOVA. All rights reserved.
+                        </p>
 
-                            <Link
-                                to="/products"
-                                className="transition hover:text-[#c9a96e]"
-                            >
-                                Collections
-                            </Link>
+                        <p className="text-[9px] uppercase tracking-[0.2em] text-white/40">
+                            Made for a better experience.
+                        </p>
 
-                            <Link
-                                to="/categories"
-                                className="transition hover:text-[#c9a96e]"
-                            >
-                                Browse Categories
-                            </Link>
-                        </div>
+                        <button
+                            type="button"
+                            onClick={() =>
+                                window.scrollTo({
+                                    top: 0,
+                                    behavior: "smooth",
+                                })
+                            }
+                            className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#d5b982] transition hover:text-white"
+                        >
+                            Back to Top ↑
+                        </button>
+
                     </div>
 
-                    {/* CONTACT */}
-                    <div>
-                        <h3 className="mb-6 text-[10px] font-bold tracking-[3px] text-[#c9a96e]">
-                            GET IN TOUCH
-                        </h3>
-
-                        <div className="flex flex-col gap-4 text-xs text-[#aaa9a2]">
-                            <a
-                                href="mailto:support@nova.com"
-                                className="transition hover:text-[#c9a96e]"
-                            >
-                                Email Us
-                            </a>
-
-                            <a
-                                href="https://www.instagram.com/"
-                                target="_blank"
-                                rel="noreferrer"
-                                className="transition hover:text-[#c9a96e]"
-                            >
-                                Instagram ↗
-                            </a>
-                        </div>
-                    </div>
                 </div>
 
-                {/* FOOTER BOTTOM */}
-                <div className="flex flex-col items-center justify-between gap-5 border-t border-[#292a27] py-7 text-center sm:flex-row sm:text-left">
-
-                    <span className="text-[10px] text-[#85847d]">
-                        © 2026 NOVA. All rights reserved.
-                    </span>
-
-                    <p className="text-[9px] tracking-[2px] text-[#85847d]">
-                        MADE FOR A BETTER EXPERIENCE.
-                    </p>
-
-                    <button
-                        type="button"
-                        onClick={() =>
-                            window.scrollTo({
-                                top: 0,
-                                behavior: "smooth",
-                            })
-                        }
-                        className="text-[10px] tracking-[2px] text-[#c9a96e] transition hover:text-white"
-                    >
-                        BACK TO TOP ↑
-                    </button>
-                </div>
             </footer>
 
         </div>
