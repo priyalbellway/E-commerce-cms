@@ -52,7 +52,9 @@ import Categories from "./pages/admin/categories/Categories";
 import AddCategory from "./pages/admin/categories/AddCategory";
 import EditCategory from "./pages/admin/categories/EditCategory";
 
-import SiteContent from "./pages/admin/site-content/SiteContent";
+
+
+import Banners from "./pages/admin/banners/Banners";
 
 function App() {
     return (
@@ -113,8 +115,10 @@ function App() {
                     <Route path="brands/edit/:id" element={<EditBrand />} />
 
 
-                    {/* Website Content Management */}
-                  <Route path="site-content" element={<SiteContent />} />
+                    
+
+                  {/* Banner Management */}
+               <Route path="banners" element={<Banners />} />
                   
                 </Route>
             </Route>
