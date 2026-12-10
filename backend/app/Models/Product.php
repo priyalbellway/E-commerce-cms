@@ -8,7 +8,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Product extends Model
 {
-    protected $fillable = [
+    
+protected $fillable = [
     'brand_id',
     'category_id',
     'subcategory_group_id',
@@ -23,7 +24,9 @@ class Product extends Model
     'stock',
     'image',
     'status',
+    'is_trending',
 ];
+
 
     public function brand(): BelongsTo
     {

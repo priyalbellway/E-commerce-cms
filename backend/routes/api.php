@@ -28,6 +28,7 @@ Route::post('/admin/login', [AuthController::class, 'adminLogin']);
 
 // PUBLIC PRODUCT ROUTES
 Route::get('/products', [ProductController::class, 'index']);
+Route::get('/products/trending', [ProductController::class, 'trending']);
 Route::get('/products/{id}', [ProductController::class, 'show']);
 
 // PUBLIC CATEGORY ROUTES

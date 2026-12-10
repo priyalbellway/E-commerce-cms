@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 
 import Navbar from "../components/Navbar";
-import { getProducts } from "../../../services/productService";
+import { getProducts ,  getTrendingProducts } from "../../../services/productService";
 import { getCategories } from "../../../services/categoryService";
 import { getBanners } from "../../../services/bannerService";
 
@@ -247,6 +247,7 @@ function HomepageBannerPlacement({ items = [] }) {
 
 function Home() {
     const [products, setProducts] = useState([]);
+    const [trendingProducts, setTrendingProducts] = useState([]);
     const [categories, setCategories] = useState([]);
     const [heroBanners, setHeroBanners] = useState([]);
     const [brandBanners, setBrandBanners] = useState([]);
@@ -462,20 +463,22 @@ const makeBannerSlides = (records) =>
             ];
 
             const results = await Promise.allSettled([
-                getProducts(),
-                getCategories(),
-                getBanners("hero"),
-                getBanners("brand_showcase"),
-                ...extraPlacementKeys.map((key) => getBanners(key)),
-            ]);
+    getProducts(),
+    getTrendingProducts(),
+    getCategories(),
+    getBanners("hero"),
+    getBanners("brand_showcase"),
+    ...extraPlacementKeys.map((key) => getBanners(key)),
+]);
 
             const [
-                productResult,
-                categoryResult,
-                heroBannerResult,
-                brandBannerResult,
-                ...extraBannerResults
-            ] = results;
+    productResult,
+    trendingProductResult,
+    categoryResult,
+    heroBannerResult,
+    brandBannerResult,
+    ...extraBannerResults
+] = results;
 
             if (!isMounted) return;
 
@@ -485,6 +488,17 @@ const makeBannerSlides = (records) =>
                 console.error("Product API Error:", productResult.reason);
                 setProductError("Unable to load products.");
             }
+
+                 // Handle Trending Products
+if (trendingProductResult.status === "fulfilled") {
+    setTrendingProducts(getRecords(trendingProductResult.value));
+} else {
+    console.error(
+        "Trending Products API Error:",
+        trendingProductResult.reason
+    );
+    setTrendingProducts([]);
+}
 
             if (categoryResult.status === "fulfilled") {
                 setCategories(getRecords(categoryResult.value));
@@ -1231,7 +1245,7 @@ const makeBannerSlides = (records) =>
                         <p className="py-8 text-center text-sm text-red-500">
                             {productError}
                         </p>
-                    ) : products.length === 0 ? (
+                    ) : trendingProducts.length === 0 ? (
                         <p className="py-8 text-center text-sm text-[#89847b]">
                             No products available yet.
                         </p>
@@ -1257,7 +1271,7 @@ const makeBannerSlides = (records) =>
                                     WebkitOverflowScrolling: "touch",
                                 }}
                             >
-                                {products.map((product) => {
+                                {trendingProducts.map((product) => {
                                     const imageUrl = getItemImage(product);
                                     const price = getProductPrice(product);
                                     const mrp = getProductMrp(product);

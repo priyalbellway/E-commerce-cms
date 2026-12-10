@@ -44,3 +44,9 @@ export const getAdminProductById = async (id) => {
     const response = await api.get(`/admin/products/${id}`);
     return response.data;
 };
+
+// Get active trending products for homepage
+export const getTrendingProducts = async () => {
+    const response = await api.get("/products/trending");
+    return response.data;
+};

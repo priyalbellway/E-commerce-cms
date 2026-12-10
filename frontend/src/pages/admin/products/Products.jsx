@@ -11,12 +11,14 @@ import {
     Boxes,
     CheckCircle,
     XCircle,
-    Filter
+    Filter,
+    Sparkles
 } from "lucide-react";
 
 import {
     getAdminProducts,
-    deleteProduct
+    deleteProduct,
+     updateProduct
 } from "../../../services/productService";
 
 import { useAuth } from "../../../context/AuthContext";
@@ -76,6 +78,41 @@ function Products() {
         fetchProducts();
     }, []);
 
+
+    // Check whether product is trending
+const isTrending = (product) =>
+    product.is_trending === true ||
+    product.is_trending === 1 ||
+    product.is_trending === "1";
+
+// Toggle Trending status
+const handleTrendingToggle = async (product) => {
+    const newTrendingStatus = !isTrending(product);
+
+    try {
+        const formData = new FormData();
+
+        // Laravel PUT method spoofing
+        formData.append("_method", "PUT");
+        formData.append("is_trending", newTrendingStatus ? "1" : "0");
+
+        await updateProduct(product.id, formData);
+
+        setProducts((prevProducts) =>
+            prevProducts.map((item) =>
+                item.id === product.id
+                    ? { ...item, is_trending: newTrendingStatus }
+                    : item
+            )
+        );
+    } catch (error) {
+        console.error("Trending status update failed:", error);
+        alert(
+            error.response?.data?.message ||
+            "Unable to update Trending status."
+        );
+    }
+};
     // Get unique categories
     const categories = [
         ...new Set(
@@ -430,8 +467,8 @@ function Products() {
                                             </p>
 
                                            <div className="mt-2 flex flex-wrap items-center gap-2 sm:hidden">
-    <span className="text-sm font-semibold text-[#c9a96e]">
-        ₹{Number(product.price || 0).toFixed(2)}
+                   <span className="text-sm font-semibold text-[#c9a96e]">
+              ₹{Number(product.price || 0).toFixed(2)}
     </span>
 
     {Number(product.discount) > 0 && (
@@ -486,6 +523,35 @@ function Products() {
                                                 {active ? "Active" : "Inactive"}
                                             </span>
                                         </div>
+
+
+{/* TRENDING STATUS */}
+<div className="min-w-[110px]">
+    <p className="text-[10px] uppercase tracking-wider text-gray-500">
+        Trending
+    </p>
+
+    {canEdit ? (
+        <button
+            type="button"
+            onClick={() => handleTrendingToggle(product)}
+            title={isTrending(product) ? "Remove from Trending" : "Add to Trending"}
+            className={`mt-2 inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[10px] font-medium transition ${
+                isTrending(product)
+                    ? "border-[#c9a96e]/40 bg-[#c9a96e]/10 text-[#c9a96e]"
+                    : "border-white/10 bg-white/5 text-gray-400 hover:border-[#c9a96e] hover:text-[#c9a96e]"
+            }`}
+        >
+            <Sparkles size={12} />
+            {isTrending(product) ? "Trending ON" : "Trending OFF"}
+        </button>
+    ) : (
+        <span className="mt-2 inline-flex text-[10px] text-gray-400">
+            {isTrending(product) ? "Trending ON" : "Trending OFF"}
+        </span>
+    )}
+</div>
+
 
                                         {/* ACTIONS */}
                                         <div className="flex items-center gap-3 border-l border-white/10 pl-4">
