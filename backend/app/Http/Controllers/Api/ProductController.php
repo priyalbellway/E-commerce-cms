@@ -149,6 +149,28 @@ public function index()
 }
 
 
+
+// Get active trending products for customer website
+public function trending()
+{
+    $products = Product::with($this->publicProductRelations())
+        ->where('status', true)
+        ->where('is_trending', true)
+        ->latest()
+        ->get();
+
+    $products->each(function ($product) {
+        $this->addImageUrl($product);
+    });
+
+    return response()->json([
+        'status' => true,
+        'message' => 'Trending products fetched successfully',
+        'data' => $products
+    ], 200);
+}
+
+
     
 // Get single active product with active images and variants
 public function show($id)
@@ -226,6 +248,7 @@ public function store(Request $request)
         'images.*' => 'image|mimes:jpg,jpeg,png,webp|max:2048',
 
         'status' => 'sometimes|boolean',
+        'is_trending' => 'sometimes|boolean',
 
         'variants' => 'sometimes|array',
         'variants.*.sku' => 'required|string|max:255|distinct|unique:product_variants,sku',
@@ -363,6 +386,7 @@ public function store(Request $request)
             'discount' => 'sometimes|required|numeric|min:0|max:100',
             'stock' => 'sometimes|required|integer|min:0',
             'status' => 'sometimes|boolean',
+            'is_trending' => 'sometimes|boolean',
 
             'image' => 'sometimes|nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
 
