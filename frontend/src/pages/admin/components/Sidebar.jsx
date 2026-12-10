@@ -8,7 +8,7 @@ import {
     Award,
     Layers,
     FolderTree,
-    Globe,
+    Images,
     LogOut,
 } from "lucide-react";
 
@@ -60,9 +60,9 @@ function Sidebar({ onLogout }) {
     title: "WEBSITE MANAGEMENT",
     items: [
         {
-            name: "Website Content",
-            path: "/admin/site-content",
-            icon: Globe,
+            name: "Banner Management",
+            path: "/admin/banners",
+            icon: Images,
         },
     ],
 },

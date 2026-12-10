@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\SubcategoryController;
 use App\Http\Controllers\Api\SubcategoryGroupController;
 use App\Http\Controllers\Api\CartController;
 use App\Http\Controllers\Api\SiteContentController;
+use App\Http\Controllers\Api\BannerController;
 
 // PUBLIC AUTH ROUTES
 Route::post('/register', [AuthController::class, 'register']);
@@ -38,6 +39,9 @@ Route::get('/active-brands', [BrandController::class, 'activeBrands']);
 
 // PUBLIC SITE-CONTENT ROUTES
 Route::get('/site-contents', [SiteContentController::class, 'index']);
+
+// PUBLIC BANNER ROUTE
+Route::get('/banners', [BannerController::class, 'index']);
 
 // AUTHENTICATED ROUTES
 Route::middleware('auth:sanctum')->group(function () {
@@ -124,6 +128,19 @@ Route::middleware('permission:delete-categories')->group(function () {
         '/products/{id}',
         [ProductController::class, 'destroy']
     );
+
+    // BANNER MANAGEMENT
+Route::middleware('permission:manage-site-content')->group(function () {
+
+    Route::get('/admin/banners', [BannerController::class, 'adminIndex']);
+
+    Route::post('/admin/banners', [BannerController::class, 'store']);
+
+    Route::put('/admin/banners/{id}', [BannerController::class, 'update']);
+
+    Route::delete('/admin/banners/{id}', [BannerController::class, 'destroy']);
+
+});
 
     // CATEGORY MANAGEMENT
     Route::middleware('permission:create-categories')->post(

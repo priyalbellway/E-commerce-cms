@@ -12,51 +12,10 @@ import {
 import Navbar from "../components/Navbar";
 import { getProducts } from "../../../services/productService";
 import { getCategories } from "../../../services/categoryService";
-import { getActiveBrands } from "../../../services/brandService";
+import { getBanners } from "../../../services/bannerService";
 
-// --------------------------------------------------
-// HERO SLIDES
-// Independent from products, categories and brands.
-// Later these can be managed from Site Content.
-// --------------------------------------------------
 
-const heroSlides = [
-    {
-        eyebrow: "THE NOVA EDIT · 01",
-        title: "Elegance in",
-        highlight: "Every Detail.",
-        description:
-            "Discover thoughtfully curated styles made to bring elegance to your everyday wardrobe.",
-        button: "Explore Collection",
-        link: "/products",
-        image:
-            "https://www.maxmara.cn/mediaObject/maxmara/Skyla/SS23-campaign/Max-Mara-Campaign-001/original/Max-Mara-Campaign-001.jpg",
-        position: "center 35%",
-    },
-    {
-        eyebrow: "TIMELESS STYLE · 02",
-        title: "A New Way",
-        highlight: "To Express.",
-        description:
-            "Find pieces that reflect your personality. Explore collections selected for modern living.",
-        button: "Discover More",
-        link: "/products",
-        image:
-            "https://www.burberryplc.com/news/communities/2021/burberry-s-cultural-advisory-council-embarks-on-new-term/_jcr_content/root/responsivegrid/banner/image.coreimg.jpeg/1685983308604/landscape-2020-festive-campaign-hero-rgb-cropped-14.jpeg",
-        position: "center 35%",
-    },
-    {
-        eyebrow: "THE ART OF DRESSING · 03",
-        title: "Make Every",
-        highlight: "Moment Yours.",
-        description:
-            "Explore a world of refined looks, beautiful details and collections worth discovering.",
-        button: "Shop Now",
-        link: "/products",
-        image: "https://ports1961.com/cdn/shop/files/test5.jpg?v=1736441118",
-        position: "center 40%",
-    },
-];
+// Homepage banners are loaded from Banner Management using placement keys.
 
 // --------------------------------------------------
 // SECTION HEADING
@@ -105,23 +64,202 @@ function SectionHeading({
 }
 
 // --------------------------------------------------
+// EXTRA HOMEPAGE BANNER PLACEMENTS
+// --------------------------------------------------
+
+
+function HomepageBannerPlacement({ items = [] }) {
+    const [currentIndex, setCurrentIndex] = useState(0);
+    const [isPaused, setIsPaused] = useState(false);
+
+    useEffect(() => {
+        if (items.length <= 1 || isPaused) return;
+
+        const interval = setInterval(() => {
+            setCurrentIndex((previous) =>
+                (previous + 1) % items.length
+            );
+        }, 5500);
+
+        return () => clearInterval(interval);
+    }, [items.length, isPaused]);
+
+    useEffect(() => {
+        if (currentIndex >= items.length) {
+            setCurrentIndex(0);
+        }
+    }, [items.length, currentIndex]);
+
+    if (!items.length) return null;
+
+    const banner = items[currentIndex];
+    const link = banner?.button_link || "";
+    const external =
+        link.startsWith("http://") ||
+        link.startsWith("https://");
+
+    const nextSlide = () => {
+        setCurrentIndex((previous) =>
+            (previous + 1) % items.length
+        );
+    };
+
+    const previousSlide = () => {
+        setCurrentIndex((previous) =>
+            (previous - 1 + items.length) % items.length
+        );
+    };
+
+    return (
+        <section
+            className="relative isolate overflow-hidden bg-[#171713]"
+            onMouseEnter={() => setIsPaused(true)}
+            onMouseLeave={() => setIsPaused(false)}
+        >
+            <div className="relative h-[350px] sm:h-[430px] lg:h-[520px]">
+                {items.map((item, index) => (
+                    <div
+                        key={item.image_id || `${item.id}-${index}`}
+                        className={`absolute inset-0 transition-opacity duration-700 ${
+                            index === currentIndex
+                                ? "z-[1] opacity-100"
+                                : "z-0 opacity-0"
+                        }`}
+                    >
+                        <img
+                            src={item.image_url}
+                            alt={item.heading || item.name || "NOVA Banner"}
+                            className={`h-full w-full object-cover transition-transform duration-[7000ms] ${
+                                index === currentIndex
+                                    ? "scale-100"
+                                    : "scale-110"
+                            }`}
+                        />
+
+                        <div className="absolute inset-0 bg-gradient-to-r from-[#171713]/85 via-[#171713]/45 to-transparent" />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/30 to-transparent" />
+                    </div>
+                ))}
+
+                <div
+                    key={banner?.image_id || banner?.id}
+                    className="relative z-10 mx-auto flex h-full max-w-[1440px] items-center px-5 sm:px-10 lg:px-16 xl:px-20"
+                >
+                    <div className="max-w-2xl animate-[heroReveal_0.8s_ease-out]">
+                        {banner?.name && (
+                            <div className="mb-5 flex items-center gap-4">
+                                <span className="h-px w-10 bg-[#d0b17d]" />
+                                <p className="text-[10px] font-medium uppercase tracking-[0.35em] text-[#e0c69b]">
+                                    {banner.name}
+                                </p>
+                            </div>
+                        )}
+
+                        {banner?.heading && (
+                            <h2 className="whitespace-pre-line font-serif text-4xl leading-[1.08] text-white sm:text-5xl lg:text-7xl">
+                                {banner.heading}
+                            </h2>
+                        )}
+
+                        {banner?.description && (
+                            <p className="mt-5 max-w-lg text-sm leading-7 text-white/80 sm:text-base">
+                                {banner.description}
+                            </p>
+                        )}
+
+                        {banner?.button_text && link && (
+                            external ? (
+                                <a
+                                    href={link}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="group mt-7 inline-flex items-center gap-5 bg-[#e0c69b] px-7 py-4 text-[10px] font-bold uppercase tracking-[0.18em] text-[#211f1a] transition hover:bg-white"
+                                >
+                                    {banner.button_text}
+                                    <ArrowUpRight size={16} />
+                                </a>
+                            ) : (
+                                <Link
+                                    to={link}
+                                    className="group mt-7 inline-flex items-center gap-5 bg-[#e0c69b] px-7 py-4 text-[10px] font-bold uppercase tracking-[0.18em] text-[#211f1a] transition hover:bg-white"
+                                >
+                                    {banner.button_text}
+                                    <ArrowUpRight size={16} />
+                                </Link>
+                            )
+                        )}
+                    </div>
+                </div>
+
+                {items.length > 1 && (
+                    <div className="absolute bottom-7 left-5 right-5 z-20 mx-auto flex max-w-[1440px] items-center justify-between sm:left-10 sm:right-10 lg:left-16 lg:right-16 xl:left-20 xl:right-20">
+                        <div className="flex items-center gap-3">
+                            {items.map((item, index) => (
+                                <button
+                                    key={item.image_id || `${item.id}-${index}`}
+                                    type="button"
+                                    onClick={() => setCurrentIndex(index)}
+                                    aria-label={`Show banner ${index + 1}`}
+                                    className={`h-[3px] transition-all duration-500 ${
+                                        currentIndex === index
+                                            ? "w-12 bg-[#e0c69b]"
+                                            : "w-5 bg-white/50 hover:bg-white"
+                                    }`}
+                                />
+                            ))}
+
+                            <span className="ml-2 text-[10px] tracking-[0.2em] text-white/70">
+                                {String(currentIndex + 1).padStart(2, "0")}
+                                {" / "}
+                                {String(items.length).padStart(2, "0")}
+                            </span>
+                        </div>
+
+                        <div className="flex gap-2">
+                            <button
+                                type="button"
+                                onClick={previousSlide}
+                                aria-label="Previous banner"
+                                className="flex h-10 w-10 items-center justify-center rounded-full border border-white/40 text-white transition hover:border-[#e0c69b] hover:bg-[#e0c69b] hover:text-[#211f1a]"
+                            >
+                                <ArrowLeft size={17} />
+                            </button>
+
+                            <button
+                                type="button"
+                                onClick={nextSlide}
+                                aria-label="Next banner"
+                                className="flex h-10 w-10 items-center justify-center rounded-full border border-white/40 text-white transition hover:border-[#e0c69b] hover:bg-[#e0c69b] hover:text-[#211f1a]"
+                            >
+                                <ArrowRight size={17} />
+                            </button>
+                        </div>
+                    </div>
+                )}
+            </div>
+        </section>
+    );
+}
+
+// --------------------------------------------------
 // HOME COMPONENT
 // --------------------------------------------------
 
 function Home() {
     const [products, setProducts] = useState([]);
     const [categories, setCategories] = useState([]);
-    const [brands, setBrands] = useState([]);
+    const [heroBanners, setHeroBanners] = useState([]);
+    const [brandBanners, setBrandBanners] = useState([]);
+    const [extraBannerPlacements, setExtraBannerPlacements] = useState({});
 
     const [loading, setLoading] = useState(true);
     const [productError, setProductError] = useState("");
     const [categoryError, setCategoryError] = useState("");
 
-    // Independent hero slider
+    // Banner Management sliders
     const [heroIndex, setHeroIndex] = useState(0);
     const [isHeroPaused, setIsHeroPaused] = useState(false);
 
-    // Dynamic brand slider
     const [currentBrandIndex, setCurrentBrandIndex] = useState(0);
 
     // Horizontal sliders
@@ -206,6 +344,33 @@ function Home() {
         return [];
     };
 
+    // Public banner API returns { success, data: { display_type, banners: [] } }.
+    // This helper also supports a direct array response for compatibility.
+    const getBannerRecords = (response) => {
+        if (Array.isArray(response)) return response;
+        if (Array.isArray(response?.data?.banners)) return response.data.banners;
+        if (Array.isArray(response?.banners)) return response.banners;
+        if (Array.isArray(response?.data)) return response.data;
+        if (Array.isArray(response?.data?.data)) return response.data.data;
+        return [];
+    };
+
+    // Convert every banner image into a slide while retaining its text and link.
+    const makeBannerSlides = (records) =>
+        records.flatMap((banner) => {
+            const images = Array.isArray(banner.images) && banner.images.length
+                ? banner.images
+                : Array.isArray(banner.banner_images) && banner.banner_images.length
+                    ? banner.banner_images
+                    : [banner];
+
+            return images.map((image) => ({
+                ...banner,
+                image_url: image.image_url || image.url || image.path || image.image || banner.image_url || banner.image,
+                image_id: image.id || `${banner.id}-${image.sort_order || 0}`,
+            }));
+        }).filter((banner) => banner.image_url);
+
     const formatPrice = (value) => {
         if (value === null || value === undefined || value === "") {
             return null;
@@ -236,7 +401,8 @@ function Home() {
     };
 
     // --------------------------------------------------
-    // FETCH PRODUCTS, CATEGORIES AND BRANDS
+    // FETCH PRODUCTS, CATEGORIES AND BANNERS
+    // Products and Categories continue using their existing APIs.
     // --------------------------------------------------
 
     useEffect(() => {
@@ -247,43 +413,96 @@ function Home() {
             setProductError("");
             setCategoryError("");
 
-            const [productResult, categoryResult, brandResult] =
-                await Promise.allSettled([
-                    getProducts(),
-                    getCategories(),
-                    getActiveBrands(),
-                ]);
+            const extraPlacementKeys = [
+                "above_hero",
+                "below_hero",
+                "below_benefits",
+                "below_categories",
+                "below_brand_banner",
+                "below_trending",
+                "above_footer",
+            ];
+
+            const results = await Promise.allSettled([
+                getProducts(),
+                getCategories(),
+                getBanners("hero"),
+                getBanners("brand_showcase"),
+                ...extraPlacementKeys.map((key) => getBanners(key)),
+            ]);
+
+            const [
+                productResult,
+                categoryResult,
+                heroBannerResult,
+                brandBannerResult,
+                ...extraBannerResults
+            ] = results;
 
             if (!isMounted) return;
 
             if (productResult.status === "fulfilled") {
                 setProducts(getRecords(productResult.value));
             } else {
-                console.error(
-                    "Product API Error:",
-                    productResult.reason
-                );
+                console.error("Product API Error:", productResult.reason);
                 setProductError("Unable to load products.");
             }
 
             if (categoryResult.status === "fulfilled") {
                 setCategories(getRecords(categoryResult.value));
             } else {
-                console.error(
-                    "Category API Error:",
-                    categoryResult.reason
-                );
+                console.error("Category API Error:", categoryResult.reason);
                 setCategoryError("Unable to load categories.");
             }
 
-            if (brandResult.status === "fulfilled") {
-                setBrands(getRecords(brandResult.value));
+            if (heroBannerResult.status === "fulfilled") {
+                const records = getBannerRecords(heroBannerResult.value);
+                setHeroBanners(makeBannerSlides(records));
+                if (!records.length) {
+                    console.info("No active banners found for placement: hero");
+                }
             } else {
-                console.error(
-                    "Brand API Error:",
-                    brandResult.reason
-                );
+                console.error("Hero Banner API Error:", heroBannerResult.reason);
+                setHeroBanners([]);
             }
+
+            if (brandBannerResult.status === "fulfilled") {
+                const records = getBannerRecords(brandBannerResult.value);
+                setBrandBanners(makeBannerSlides(records));
+                if (!records.length) {
+                    console.info("No active banners found for placement: brand_showcase");
+                }
+            } else {
+                console.error("Brand Showcase Banner API Error:", brandBannerResult.reason);
+                setBrandBanners([]);
+            }
+
+            const extraKeys = [
+                "above_hero",
+                "below_hero",
+                "below_benefits",
+                "below_categories",
+                "below_brand_banner",
+                "below_trending",
+                "above_footer",
+            ];
+
+            const nextExtraPlacements = {};
+            extraBannerResults.forEach((result, index) => {
+                const key = extraKeys[index];
+                if (result.status === "fulfilled") {
+                    nextExtraPlacements[key] = makeBannerSlides(
+                        getBannerRecords(result.value)
+                    ).map((banner) => ({
+                        ...banner,
+                        image_url: getImageUrl(banner.image_url),
+                    }));
+                } else {
+                    console.error(`Banner API Error (${key}):`, result.reason);
+                    nextExtraPlacements[key] = [];
+                }
+            });
+            setExtraBannerPlacements(nextExtraPlacements);
 
             setLoading(false);
         };
@@ -296,63 +515,58 @@ function Home() {
     }, []);
 
     // --------------------------------------------------
-    // HERO AUTO SLIDER
+    // HERO BANNER AUTO SLIDER
     // --------------------------------------------------
 
     useEffect(() => {
-        if (isHeroPaused || heroSlides.length <= 1) return;
+        if (isHeroPaused || heroBanners.length <= 1) return;
 
         const interval = setInterval(() => {
-            setHeroIndex((previous) =>
-                (previous + 1) % heroSlides.length
-            );
+            setHeroIndex((previous) => (previous + 1) % heroBanners.length);
         }, 5500);
 
         return () => clearInterval(interval);
-    }, [isHeroPaused]);
+    }, [isHeroPaused, heroBanners.length]);
+
+    useEffect(() => {
+        if (heroIndex >= heroBanners.length) setHeroIndex(0);
+    }, [heroBanners.length, heroIndex]);
 
     const nextHero = () => {
-        setHeroIndex((previous) =>
-            (previous + 1) % heroSlides.length
-        );
+        setHeroIndex((previous) => (previous + 1) % heroBanners.length);
     };
 
     const previousHero = () => {
         setHeroIndex((previous) =>
-            (previous - 1 + heroSlides.length) % heroSlides.length
+            (previous - 1 + heroBanners.length) % heroBanners.length
         );
     };
 
     // --------------------------------------------------
-    // DYNAMIC BRAND AUTO SLIDER
+    // BRAND SHOWCASE BANNER AUTO SLIDER
     // --------------------------------------------------
 
     useEffect(() => {
-        if (brands.length <= 1) return;
+        if (brandBanners.length <= 1) return;
 
         const interval = setInterval(() => {
             setCurrentBrandIndex((previous) =>
-                (previous + 1) % brands.length
+                (previous + 1) % brandBanners.length
             );
         }, 5000);
 
         return () => clearInterval(interval);
-    }, [brands.length]);
+    }, [brandBanners.length]);
 
-    // Keep index valid if the brand list changes
     useEffect(() => {
-        if (currentBrandIndex >= brands.length) {
+        if (currentBrandIndex >= brandBanners.length) {
             setCurrentBrandIndex(0);
         }
-    }, [brands.length, currentBrandIndex]);
+    }, [brandBanners.length, currentBrandIndex]);
 
-    const currentBrand = brands[currentBrandIndex];
-
-    const currentBrandImage = currentBrand
-        ? getImageUrl(
-              currentBrand.banner_image_url ||
-              currentBrand.banner_image
-          )
+    const currentBrandBanner = brandBanners[currentBrandIndex];
+    const currentBrandImage = currentBrandBanner
+        ? getImageUrl(currentBrandBanner.image_url)
         : null;
 
     // --------------------------------------------------
@@ -496,143 +710,152 @@ function Home() {
         <div className="min-h-screen overflow-x-hidden bg-[#f8f7f4] font-sans text-[#24231f]">
             <Navbar />
 
+            <HomepageBannerPlacement items={extraBannerPlacements.above_hero || []} />
+
             {/* =================================================
-                1. HERO SLIDER
+                1. HERO BANNERS - FROM BANNER MANAGEMENT
+                Placement key: hero
             ================================================= */}
 
-            <section
-                className="relative isolate overflow-hidden bg-[#24221e]"
-                onMouseEnter={() => setIsHeroPaused(true)}
-                onMouseLeave={() => setIsHeroPaused(false)}
-            >
-                <div className="relative h-[520px] sm:h-[610px] lg:h-[720px]">
-                    {heroSlides.map((slide, index) => (
-                        <div
-                            key={index}
-                            className={`absolute inset-0 transition-opacity duration-75 ${
-                                index === heroIndex
-                                    ? "z-[1] opacity-100"
-                                    : "z-0 opacity-0"
-                            }`}
-                        >
-                            <img
-                                src={slide.image}
-                                alt="NOVA fashion collection"
-                                style={{
-                                    objectPosition: slide.position,
-                                }}
-                                onError={(event) => {
-                                    event.currentTarget.style.display = "none";
-                                }}
-                                className={`h-full w-full object-cover transition-transform duration-[7000ms] ease-out ${
+            {heroBanners.length > 0 && (
+                <section
+                    className="relative isolate overflow-hidden bg-[#24221e]"
+                    onMouseEnter={() => setIsHeroPaused(true)}
+                    onMouseLeave={() => setIsHeroPaused(false)}
+                >
+                    <div className="relative h-[520px] sm:h-[610px] lg:h-[720px]">
+                        {heroBanners.map((banner, index) => (
+                            <div
+                                key={banner.image_id || `${banner.id}-${index}`}
+                                className={`absolute inset-0 transition-opacity duration-700 ${
                                     index === heroIndex
-                                        ? "scale-100"
-                                        : "scale-110"
+                                        ? "z-[1] opacity-100"
+                                        : "z-0 opacity-0"
                                 }`}
-                            />
-
-                            <div className="absolute inset-0 bg-gradient-to-r from-[#171713]/85 via-[#171713]/45 to-transparent" />
-                            <div className="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-black/10" />
-                        </div>
-                    ))}
-
-                    {/* HERO CONTENT */}
-
-                    <div className="relative z-10 mx-auto flex h-full max-w-[1440px] items-center px-5 sm:px-10 lg:px-16 xl:px-20">
-                        <div
-                            key={heroIndex}
-                            className="max-w-2xl animate-[heroReveal_0.8s_ease-out]"
-                        >
-                            <div className="mb-6 flex items-center gap-4">
-                                <span className="h-px w-10 bg-[#d0b17d]" />
-
-                                <p className="text-[10px] font-medium uppercase tracking-[0.35em] text-[#e0c69b]">
-                                    {heroSlides[heroIndex].eyebrow}
-                                </p>
-                            </div>
-
-                            <h1 className="font-serif text-5xl font-normal leading-[1.08] tracking-tight text-white sm:text-6xl md:text-7xl lg:text-[82px]">
-                                {heroSlides[heroIndex].title}
-                                <br />
-                                <span className="italic text-[#e0c69b]">
-                                    {heroSlides[heroIndex].highlight}
-                                </span>
-                            </h1>
-
-                            <p className="mt-6 max-w-lg text-sm leading-7 text-white/80 sm:text-base">
-                                {heroSlides[heroIndex].description}
-                            </p>
-
-                            <div className="mt-8 flex flex-wrap items-center gap-3 text-white">
-                                <Link
-                                    to={heroSlides[heroIndex].link}
-                                    className="group inline-flex items-center gap-5 bg-[#e0c69b] px-7 py-4 text-[10px] font-bold uppercase tracking-[0.18em] text-[#211f1a] transition-all duration-300 hover:bg-black"
-                                >
-                                    {heroSlides[heroIndex].button}
-
-                                    <ArrowUpRight
-                                        size={16}
-                                        className="transition-transform duration-300 group-hover:translate-x-1 group-hover:-translate-y-1"
-                                    />
-                                </Link>
-
-                                {/* <Link
-                                    to="/categories"
-                                    className="inline-flex items-center gap-3 border border-white/50 px-7 py-4 text-[10px] font-semibold uppercase tracking-[0.18em] text-white transition duration-300 hover:border-[#e0c69b] hover:bg-white/10"
-                                >
-                                    Browse Categories
-                                </Link> */}
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* HERO CONTROLS */}
-
-                    <div className="absolute bottom-7 left-5 right-5 z-20 mx-auto flex max-w-[1440px] items-center justify-between sm:left-10 sm:right-10 lg:left-16 lg:right-16 xl:left-20 xl:right-20">
-                        <div className="flex items-center gap-3">
-                            {heroSlides.map((slide, index) => (
-                                <button
-                                    key={index}
-                                    type="button"
-                                    onClick={() => setHeroIndex(index)}
-                                    aria-label={`Show hero slide ${index + 1}`}
-                                    className={`h-[3px] transition-all duration-500 ${
-                                        heroIndex === index
-                                            ? "w-12 bg-[#e0c69b]"
-                                            : "w-5 bg-white/50 hover:bg-white"
+                            >
+                                <img
+                                    src={getImageUrl(banner.image_url)}
+                                    alt={banner.heading || banner.name || "NOVA banner"}
+                                    className={`h-full w-full object-cover transition-transform duration-[7000ms] ease-out ${
+                                        index === heroIndex ? "scale-100" : "scale-110"
                                     }`}
+                                    onError={(event) => {
+                                        event.currentTarget.style.display = "none";
+                                    }}
                                 />
-                            ))}
+                                <div className="absolute inset-0 bg-gradient-to-r from-[#171713]/85 via-[#171713]/45 to-transparent" />
+                                <div className="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-black/10" />
+                            </div>
+                        ))}
 
-                            <span className="ml-2 text-[10px] tracking-[0.2em] text-white/70">
-                                {String(heroIndex + 1).padStart(2, "0")}
-                                {" / "}
-                                {String(heroSlides.length).padStart(2, "0")}
-                            </span>
-                        </div>
+                        {(() => {
+                            const banner = heroBanners[heroIndex];
+                            const buttonLink = banner?.button_link || "/products";
+                            const isExternal = /^https?:\/\//i.test(buttonLink);
 
-                        <div className="flex gap-2">
-                            <button
-                                type="button"
-                                onClick={previousHero}
-                                aria-label="Previous banner"
-                                className="flex h-10 w-10 items-center justify-center rounded-full border border-white/40 text-white transition hover:border-[#e0c69b] hover:bg-[#e0c69b] hover:text-[#211f1a]"
-                            >
-                                <ArrowLeft size={17} />
-                            </button>
+                            return (
+                                <div className="relative z-10 mx-auto flex h-full max-w-[1440px] items-center px-5 sm:px-10 lg:px-16 xl:px-20">
+                                    <div
+                                        key={banner?.image_id || banner?.id}
+                                        className="max-w-2xl animate-[heroReveal_0.8s_ease-out]"
+                                    >
+                                        {(banner?.name || banner?.heading) && (
+                                            <div className="mb-6 flex items-center gap-4">
+                                                <span className="h-px w-10 bg-[#d0b17d]" />
+                                                <p className="text-[10px] font-medium uppercase tracking-[0.35em] text-[#e0c69b]">
+                                                    {banner.name || "NOVA COLLECTION"}
+                                                </p>
+                                            </div>
+                                        )}
 
-                            <button
-                                type="button"
-                                onClick={nextHero}
-                                aria-label="Next banner"
-                                className="flex h-10 w-10 items-center justify-center rounded-full border border-white/40 text-white transition hover:border-[#e0c69b] hover:bg-[#e0c69b] hover:text-[#211f1a]"
-                            >
-                                <ArrowRight size={17} />
-                            </button>
-                        </div>
+                                        {banner?.heading && (
+                                            <h1 className="whitespace-pre-line font-serif text-5xl font-normal leading-[1.08] tracking-tight text-white sm:text-6xl md:text-7xl lg:text-[82px]">
+                                                {banner.heading}
+                                            </h1>
+                                        )}
+
+                                        {banner?.description && (
+                                            <p className="mt-6 max-w-lg text-sm leading-7 text-white/80 sm:text-base">
+                                                {banner.description}
+                                            </p>
+                                        )}
+
+                                        {banner?.button_text && (
+                                            <div className="mt-8 flex flex-wrap items-center gap-3 text-white">
+                                                {isExternal ? (
+                                                    <a
+                                                        href={buttonLink}
+                                                        target="_blank"
+                                                        rel="noreferrer"
+                                                        className="group inline-flex items-center gap-5 bg-[#e0c69b] px-7 py-4 text-[10px] font-bold uppercase tracking-[0.18em] text-[#211f1a] transition-all duration-300 hover:bg-white"
+                                                    >
+                                                        {banner.button_text}
+                                                        <ArrowUpRight size={16} className="transition-transform duration-300 group-hover:translate-x-1 group-hover:-translate-y-1" />
+                                                    </a>
+                                                ) : (
+                                                    <Link
+                                                        to={buttonLink}
+                                                        className="group inline-flex items-center gap-5 bg-[#e0c69b] px-7 py-4 text-[10px] font-bold uppercase tracking-[0.18em] text-[#211f1a] transition-all duration-300 hover:bg-white"
+                                                    >
+                                                        {banner.button_text}
+                                                        <ArrowUpRight size={16} className="transition-transform duration-300 group-hover:translate-x-1 group-hover:-translate-y-1" />
+                                                    </Link>
+                                                )}
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+                            );
+                        })()}
+
+                        {heroBanners.length > 1 && (
+                            <div className="absolute bottom-7 left-5 right-5 z-20 mx-auto flex max-w-[1440px] items-center justify-between sm:left-10 sm:right-10 lg:left-16 lg:right-16 xl:left-20 xl:right-20">
+                                <div className="flex items-center gap-3">
+                                    {heroBanners.map((banner, index) => (
+                                        <button
+                                            key={banner.image_id || `${banner.id}-${index}`}
+                                            type="button"
+                                            onClick={() => setHeroIndex(index)}
+                                            aria-label={`Show hero banner ${index + 1}`}
+                                            className={`h-[3px] transition-all duration-500 ${
+                                                heroIndex === index
+                                                    ? "w-12 bg-[#e0c69b]"
+                                                    : "w-5 bg-white/50 hover:bg-white"
+                                            }`}
+                                        />
+                                    ))}
+                                    <span className="ml-2 text-[10px] tracking-[0.2em] text-white/70">
+                                        {String(heroIndex + 1).padStart(2, "0")}
+                                        {" / "}
+                                        {String(heroBanners.length).padStart(2, "0")}
+                                    </span>
+                                </div>
+
+                                <div className="flex gap-2">
+                                    <button
+                                        type="button"
+                                        onClick={previousHero}
+                                        aria-label="Previous banner"
+                                        className="flex h-10 w-10 items-center justify-center rounded-full border border-white/40 text-white transition hover:border-[#e0c69b] hover:bg-[#e0c69b] hover:text-[#211f1a]"
+                                    >
+                                        <ArrowLeft size={17} />
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={nextHero}
+                                        aria-label="Next banner"
+                                        className="flex h-10 w-10 items-center justify-center rounded-full border border-white/40 text-white transition hover:border-[#e0c69b] hover:bg-[#e0c69b] hover:text-[#211f1a]"
+                                    >
+                                        <ArrowRight size={17} />
+                                    </button>
+                                </div>
+                            </div>
+                        )}
                     </div>
-                </div>
-            </section>
+                </section>
+            )}
+
+            <HomepageBannerPlacement items={extraBannerPlacements.below_hero || []} />
 
             {/* =================================================
                 2. BENEFITS BAR
@@ -666,6 +889,8 @@ function Home() {
                     ))}
                 </div>
             </section>
+
+            <HomepageBannerPlacement items={extraBannerPlacements.below_benefits || []} />
 
             {/* =================================================
                 3. SHOP BY CATEGORY
@@ -810,142 +1035,129 @@ function Home() {
                 </div>
             </section>
 
+            <HomepageBannerPlacement items={extraBannerPlacements.below_categories || []} />
+
             {/* =================================================
-                4. DYNAMIC BRAND SHOWCASE
-                Existing brand API and banner fields maintained.
+                4. BRAND SHOWCASE - FROM BANNER MANAGEMENT
+                Placement key: brand_showcase
             ================================================= */}
 
-            <section className="relative isolate overflow-hidden bg-[#171713]">
-                <div className="relative min-h-[430px] sm:min-h-[510px] lg:min-h-[670px]">
-                    {currentBrandImage && (
-                        <img
-                            key={currentBrand?.id}
-                            src={currentBrandImage}
-                            alt={currentBrand?.name || "NOVA brand"}
-                            onError={(event) => {
-                                event.currentTarget.style.display = "none";
-                            }}
-                            className="absolute inset-0 h-full w-full object-cover object-center transition-opacity duration-700"
-                        />
-                    )}
+            {brandBanners.length > 0 && currentBrandBanner && (
+                <section className="relative isolate overflow-hidden bg-[#171713]">
+                    <div className="relative min-h-[430px] sm:min-h-[510px] lg:min-h-[670px]">
+                        {currentBrandImage && (
+                            <img
+                                key={currentBrandBanner.image_id || currentBrandBanner.id}
+                                src={currentBrandImage}
+                                alt={currentBrandBanner.heading || currentBrandBanner.name || "NOVA showcase"}
+                                onError={(event) => {
+                                    event.currentTarget.style.display = "none";
+                                }}
+                                className="absolute inset-0 h-full w-full object-cover object-center transition-opacity duration-700"
+                            />
+                        )}
 
-                    <div className="absolute inset-0 bg-gradient-to-r from-[#11110f]/90 via-[#11110f]/60 to-[#11110f]/15" />
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#11110f]/50 to-transparent" />
+                        <div className="absolute inset-0 bg-gradient-to-r from-[#11110f]/90 via-[#11110f]/60 to-[#11110f]/15" />
+                        <div className="absolute inset-0 bg-gradient-to-t from-[#11110f]/50 to-transparent" />
 
-                    <div className="relative z-10 mx-auto flex min-h-[430px] max-w-[1440px] items-center px-5 py-16 sm:min-h-[510px] sm:px-10 lg:min-h-[550px] lg:px-16 xl:px-20">
-                        {currentBrand ? (
+                        <div className="relative z-10 mx-auto flex min-h-[430px] max-w-[1440px] items-center px-5 py-16 sm:min-h-[510px] sm:px-10 lg:min-h-[550px] lg:px-16 xl:px-20">
                             <div
-                                key={currentBrand.id}
+                                key={currentBrandBanner.image_id || currentBrandBanner.id}
                                 className="max-w-3xl animate-[heroReveal_0.8s_ease-out]"
                             >
-                                <p className="mb-5 text-[10px] font-semibold uppercase tracking-[0.35em] text-[#d5b982]">
-                                    NOVA BRAND EDIT
-                                </p>
-
-                                <p className="mb-3 text-xs uppercase tracking-[0.25em] text-white/70">
-                                    {currentBrand.name}
-                                </p>
-
-                                <h2 className="font-serif text-4xl leading-[1.1] text-white sm:text-5xl lg:text-7xl">
-                                    {currentBrand.banner_title ||
-                                        currentBrand.name}
-                                    <span className="text-[#d5b982]">.</span>
-                                </h2>
-
-                                {currentBrand.banner_description && (
-                                    <p className="mt-5 max-w-xl text-sm leading-7 text-white/75 sm:text-base">
-                                        {currentBrand.banner_description}
+                                {currentBrandBanner.name && (
+                                    <p className="mb-5 text-[10px] font-semibold uppercase tracking-[0.35em] text-[#d5b982]">
+                                        {currentBrandBanner.name}
                                     </p>
                                 )}
 
-                                {/* <Link
-                                    to="/products"
-                                    className="group mt-7 text-white inline-flex items-center gap-4 border border-[#d5b982] px-6 py-3.5 text-[10px] font-semibold uppercase tracking-[0.18em]  transition duration-300 hover:bg-[#d5b982] hover:text-[#171713]"
-                                >
-                                    Explore Collection
+                                {currentBrandBanner.heading && (
+                                    <h2 className="font-serif text-4xl leading-[1.1] text-white sm:text-5xl lg:text-7xl">
+                                        {currentBrandBanner.heading}
+                                    </h2>
+                                )}
 
-                                    <ArrowUpRight
-                                        size={16}
-                                        className="transition-transform group-hover:translate-x-1 group-hover:-translate-y-1"
-                                    />
-                                </Link> */}
+                                {currentBrandBanner.description && (
+                                    <p className="mt-5 max-w-xl text-sm leading-7 text-white/75 sm:text-base">
+                                        {currentBrandBanner.description}
+                                    </p>
+                                )}
+
+                                {currentBrandBanner.button_text && (
+                                    /^https?:\/\//i.test(currentBrandBanner.button_link || "") ? (
+                                        <a
+                                            href={currentBrandBanner.button_link}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="group mt-7 inline-flex items-center gap-4 border border-[#d5b982] px-6 py-3.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-white transition duration-300 hover:bg-[#d5b982] hover:text-[#171713]"
+                                        >
+                                            {currentBrandBanner.button_text}
+                                            <ArrowUpRight size={16} className="transition-transform group-hover:translate-x-1 group-hover:-translate-y-1" />
+                                        </a>
+                                    ) : (
+                                        <Link
+                                            to={currentBrandBanner.button_link || "/products"}
+                                            className="group mt-7 inline-flex items-center gap-4 border border-[#d5b982] px-6 py-3.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-white transition duration-300 hover:bg-[#d5b982] hover:text-[#171713]"
+                                        >
+                                            {currentBrandBanner.button_text}
+                                            <ArrowUpRight size={16} className="transition-transform group-hover:translate-x-1 group-hover:-translate-y-1" />
+                                        </Link>
+                                    )
+                                )}
                             </div>
-                        ) : (
-                            <div className="max-w-2xl">
-                                <p className="text-[10px] uppercase tracking-[0.35em] text-[#d5b982]">
-                                    DISCOVER NOVA
-                                </p>
+                        </div>
 
-                                <h2 className="mt-5 font-serif text-4xl text-white sm:text-6xl lg:text-7xl">
-                                    The Art of
-                                    <br />
-                                    <span className="italic text-[#d5b982]">
-                                        Beautiful Style.
-                                    </span>
-                                </h2>
-
-                                <p className="mt-5 max-w-lg text-sm leading-7 text-white/70">
-                                    Discover carefully selected brands and
-                                    collections.
-                                </p>
-                            </div>
-                        )}
-                    </div>
-
-                    {/* BRAND SLIDER CONTROLS */}
-
-                    {brands.length > 1 && (
-                        <>
-                            <div className="absolute bottom-7 right-5 z-20 flex gap-2 sm:right-10 lg:right-16 xl:right-20">
-                                <button
-                                    type="button"
-                                    onClick={() =>
-                                        setCurrentBrandIndex((previous) =>
-                                            (previous - 1 + brands.length) %
-                                            brands.length
-                                        )
-                                    }
-                                    aria-label="Previous brand"
-                                    className="flex h-10 w-10 items-center justify-center rounded-full border border-white/50 text-white transition hover:border-[#d5b982] hover:bg-[#d5b982] hover:text-[#171713]"
-                                >
-                                    <ArrowLeft size={16} />
-                                </button>
-
-                                <button
-                                    type="button"
-                                    onClick={() =>
-                                        setCurrentBrandIndex((previous) =>
-                                            (previous + 1) % brands.length
-                                        )
-                                    }
-                                    aria-label="Next brand"
-                                    className="flex h-10 w-10 items-center justify-center rounded-full border border-white/50 text-white transition hover:border-[#d5b982] hover:bg-[#d5b982] hover:text-[#171713]"
-                                >
-                                    <ArrowRight size={16} />
-                                </button>
-                            </div>
-
-                            <div className="absolute bottom-11 left-5 z-20 flex items-center gap-2 sm:left-10 lg:left-16 xl:left-20">
-                                {brands.map((brand, index) => (
+                        {brandBanners.length > 1 && (
+                            <>
+                                <div className="absolute bottom-7 right-5 z-20 flex gap-2 sm:right-10 lg:right-16 xl:right-20">
                                     <button
-                                        key={brand.id}
                                         type="button"
                                         onClick={() =>
-                                            setCurrentBrandIndex(index)
+                                            setCurrentBrandIndex((previous) =>
+                                                (previous - 1 + brandBanners.length) % brandBanners.length
+                                            )
                                         }
-                                        aria-label={`Show ${brand.name}`}
-                                        className={`h-[3px] transition-all duration-500 ${
-                                            index === currentBrandIndex
-                                                ? "w-10 bg-[#d5b982]"
-                                                : "w-4 bg-white/50"
-                                        }`}
-                                    />
-                                ))}
-                            </div>
-                        </>
-                    )}
-                </div>
-            </section>
+                                        aria-label="Previous showcase banner"
+                                        className="flex h-10 w-10 items-center justify-center rounded-full border border-white/50 text-white transition hover:border-[#d5b982] hover:bg-[#d5b982] hover:text-[#171713]"
+                                    >
+                                        <ArrowLeft size={16} />
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            setCurrentBrandIndex((previous) =>
+                                                (previous + 1) % brandBanners.length
+                                            )
+                                        }
+                                        aria-label="Next showcase banner"
+                                        className="flex h-10 w-10 items-center justify-center rounded-full border border-white/50 text-white transition hover:border-[#d5b982] hover:bg-[#d5b982] hover:text-[#171713]"
+                                    >
+                                        <ArrowRight size={16} />
+                                    </button>
+                                </div>
+
+                                <div className="absolute bottom-11 left-5 z-20 flex items-center gap-2 sm:left-10 lg:left-16 xl:left-20">
+                                    {brandBanners.map((banner, index) => (
+                                        <button
+                                            key={banner.image_id || `${banner.id}-${index}`}
+                                            type="button"
+                                            onClick={() => setCurrentBrandIndex(index)}
+                                            aria-label={`Show showcase banner ${index + 1}`}
+                                            className={`h-[3px] transition-all duration-500 ${
+                                                index === currentBrandIndex
+                                                    ? "w-10 bg-[#d5b982]"
+                                                    : "w-4 bg-white/50"
+                                            }`}
+                                        />
+                                    ))}
+                                </div>
+                            </>
+                        )}
+                    </div>
+                </section>
+            )}
+
+            <HomepageBannerPlacement items={extraBannerPlacements.below_brand_banner || []} />
 
             {/* =================================================
                 5. TRENDING NOW
@@ -1112,6 +1324,9 @@ function Home() {
                     )}
                 </div>
             </section>
+
+            <HomepageBannerPlacement items={extraBannerPlacements.below_trending || []} />
+            <HomepageBannerPlacement items={extraBannerPlacements.above_footer || []} />
 
             {/* =================================================
                 6. FOOTER
