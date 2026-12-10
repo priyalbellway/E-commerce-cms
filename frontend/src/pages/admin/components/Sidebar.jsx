@@ -53,19 +53,15 @@ function Sidebar({ onLogout }) {
                     path: "/admin/brands",
                     icon: Award,
                 },
-            ],
-        },
-
-        {
-    title: "WEBSITE MANAGEMENT",
-    items: [
-        {
+                 {
             name: "Banner Management",
             path: "/admin/banners",
             icon: Images,
         },
-    ],
-},
+            ],
+        },
+
+     
     ];
 
     return (

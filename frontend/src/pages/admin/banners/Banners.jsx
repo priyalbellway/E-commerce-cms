@@ -62,6 +62,14 @@ const allowedImageTypes = [
     "image/webp",
 ];
 
+const createEmptyImageDetail = () => ({
+    heading: "",
+    description: "",
+    button_text: "",
+    button_link: "",
+    is_active: true,
+});
+
 function Banners() {
     const [banners, setBanners] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -70,26 +78,39 @@ function Banners() {
     const [showModal, setShowModal] = useState(false);
     const [editingBanner, setEditingBanner] = useState(null);
 
-    const [form, setForm] = useState(initialForm);
+    const [form, setForm] = useState({ ...initialForm });
 
-    // Newly selected image files and their previews
+    // Newly selected images
     const [images, setImages] = useState([]);
     const [imagePreviews, setImagePreviews] = useState([]);
+    const [imageDetails, setImageDetails] = useState([]);
 
-    // Images already saved in the database
+    // Existing saved images
     const [existingImages, setExistingImages] = useState([]);
+    const [existingImageDetails, setExistingImageDetails] = useState({});
 
-    // Existing image IDs selected for deletion
+    // Existing images selected for deletion
     const [removedImageIds, setRemovedImageIds] = useState([]);
 
+    // Filters
     const [search, setSearch] = useState("");
     const [placementFilter, setPlacementFilter] = useState("all");
     const [statusFilter, setStatusFilter] = useState("all");
 
+    // Notifications
     const [message, setMessage] = useState({
         type: "",
         text: "",
     });
+
+    const inputClass =
+        "w-full rounded-sm border border-white/10 bg-[#111213] px-4 py-3 text-sm text-[#f4f1e9] outline-none transition focus:border-[#c9a96e]";
+
+    const totalModalImages = existingImages.length + images.length;
+
+    // --------------------------------------------------
+    // Load Banners
+    // --------------------------------------------------
 
     const loadBanners = async () => {
         try {
@@ -115,6 +136,10 @@ function Banners() {
     useEffect(() => {
         loadBanners();
     }, []);
+
+    // --------------------------------------------------
+    // Filtered Banners
+    // --------------------------------------------------
 
     const filteredBanners = useMemo(() => {
         return banners.filter((banner) => {
@@ -151,6 +176,10 @@ function Banners() {
         banners.map((banner) => banner.placement_key)
     ).size;
 
+    // --------------------------------------------------
+    // Helpers
+    // --------------------------------------------------
+
     const getPlacementLabel = (key) => {
         const found = PLACEMENTS.find(
             (item) => item.value === key
@@ -176,9 +205,15 @@ function Banners() {
 
         setImages([]);
         setImagePreviews([]);
+        setImageDetails([]);
         setExistingImages([]);
+        setExistingImageDetails({});
         setRemovedImageIds([]);
     };
+
+    // --------------------------------------------------
+    // Open Add Modal
+    // --------------------------------------------------
 
     const openAddModal = () => {
         resetImageState();
@@ -187,6 +222,10 @@ function Banners() {
         setForm({ ...initialForm });
         setShowModal(true);
     };
+
+    // --------------------------------------------------
+    // Open Edit Modal
+    // --------------------------------------------------
 
     const openEditModal = (banner) => {
         resetImageState();
@@ -226,10 +265,31 @@ function Banners() {
                     ]
                     : [];
 
+        const details = {};
+
+        savedImages.forEach((image) => {
+            if (image.id !== null && image.id !== undefined) {
+                details[image.id] = {
+                    heading: image.heading || "",
+                    description: image.description || "",
+                    button_text: image.button_text || "",
+                    button_link: image.button_link || "",
+                    is_active: image.is_active !== false,
+                };
+            }
+        });
+
         setExistingImages(savedImages);
+        setExistingImageDetails(details);
+        setImageDetails([]);
         setRemovedImageIds([]);
+
         setShowModal(true);
     };
+
+    // --------------------------------------------------
+    // Close Modal
+    // --------------------------------------------------
 
     const closeModal = () => {
         resetImageState();
@@ -238,6 +298,10 @@ function Banners() {
         setEditingBanner(null);
         setForm({ ...initialForm });
     };
+
+    // --------------------------------------------------
+    // Image Upload
+    // --------------------------------------------------
 
     const handleImageChange = (event) => {
         const selectedFiles = Array.from(
@@ -300,13 +364,53 @@ function Banners() {
             ...newPreviews,
         ]);
 
+        setImageDetails((previous) => [
+            ...previous,
+            ...selectedFiles.map(() => createEmptyImageDetail()),
+        ]);
+
         event.target.value = "";
     };
+
+    // --------------------------------------------------
+    // Update Existing Image Details
+    // --------------------------------------------------
+
+    const updateExistingImageDetail = (imageId, field, value) => {
+        setExistingImageDetails((previous) => ({
+            ...previous,
+            [imageId]: {
+                ...previous[imageId],
+                [field]: value,
+            },
+        }));
+    };
+
+    // --------------------------------------------------
+    // Update New Image Details
+    // --------------------------------------------------
+
+    const updateNewImageDetail = (index, field, value) => {
+        setImageDetails((previous) =>
+            previous.map((detail, i) =>
+                i === index
+                    ? {
+                        ...detail,
+                        [field]: value,
+                    }
+                    : detail
+            )
+        );
+    };
+
+    // --------------------------------------------------
+    // Remove Existing Image
+    // --------------------------------------------------
 
     const removeExistingImage = (image) => {
         setExistingImages((previous) =>
             previous.filter((item) => {
-                if (image.id) {
+                if (image.id !== null && image.id !== undefined) {
                     return item.id !== image.id;
                 }
 
@@ -314,14 +418,24 @@ function Banners() {
             })
         );
 
-        if (image.id) {
+        if (image.id !== null && image.id !== undefined) {
             setRemovedImageIds((previous) =>
                 previous.includes(image.id)
                     ? previous
                     : [...previous, image.id]
             );
+
+            setExistingImageDetails((previous) => {
+                const updated = { ...previous };
+                delete updated[image.id];
+                return updated;
+            });
         }
     };
+
+    // --------------------------------------------------
+    // Remove Newly Selected Image
+    // --------------------------------------------------
 
     const removeSelectedImage = (index) => {
         setImages((previous) =>
@@ -335,7 +449,15 @@ function Banners() {
 
             return previous.filter((_, i) => i !== index);
         });
+
+        setImageDetails((previous) =>
+            previous.filter((_, i) => i !== index)
+        );
     };
+
+    // --------------------------------------------------
+    // Save Banner
+    // --------------------------------------------------
 
     const handleSubmit = async (event) => {
         event.preventDefault();
@@ -396,6 +518,7 @@ function Banners() {
 
         const formData = new FormData();
 
+        // Banner-level details
         formData.append("name", form.name.trim());
         formData.append("heading", form.heading);
         formData.append("description", form.description);
@@ -403,19 +526,93 @@ function Banners() {
         formData.append("button_link", form.button_link);
         formData.append("placement_key", finalPlacement);
         formData.append("display_type", form.display_type);
+
         formData.append(
             "sort_order",
             String(form.sort_order)
         );
+
         formData.append(
             "is_active",
             form.is_active ? "1" : "0"
         );
 
-        images.forEach((file) => {
+        // New images and their individual details
+        images.forEach((file, index) => {
             formData.append("images[]", file);
+
+            if (form.display_type !== "single") {
+                const detail =
+                    imageDetails[index] || createEmptyImageDetail();
+
+                formData.append(
+                    `image_details[${index}][heading]`,
+                    detail.heading || ""
+                );
+
+                formData.append(
+                    `image_details[${index}][description]`,
+                    detail.description || ""
+                );
+
+                formData.append(
+                    `image_details[${index}][button_text]`,
+                    detail.button_text || ""
+                );
+
+                formData.append(
+                    `image_details[${index}][button_link]`,
+                    detail.button_link || ""
+                );
+
+                formData.append(
+                    `image_details[${index}][is_active]`,
+                    detail.is_active === false ? "0" : "1"
+                );
+            }
         });
 
+        // Existing images and their individual details
+        if (form.display_type !== "single") {
+            existingImages.forEach((image) => {
+                if (
+                    image.id === null ||
+                    image.id === undefined
+                ) {
+                    return;
+                }
+
+                const detail =
+                    existingImageDetails[image.id] || {};
+
+                formData.append(
+                    `existing_image_details[${image.id}][heading]`,
+                    detail.heading || ""
+                );
+
+                formData.append(
+                    `existing_image_details[${image.id}][description]`,
+                    detail.description || ""
+                );
+
+                formData.append(
+                    `existing_image_details[${image.id}][button_text]`,
+                    detail.button_text || ""
+                );
+
+                formData.append(
+                    `existing_image_details[${image.id}][button_link]`,
+                    detail.button_link || ""
+                );
+
+                formData.append(
+                    `existing_image_details[${image.id}][is_active]`,
+                    detail.is_active === false ? "0" : "1"
+                );
+            });
+        }
+
+        // Removed image IDs
         removedImageIds.forEach((id) => {
             formData.append(
                 "removed_image_ids[]",
@@ -468,6 +665,10 @@ function Banners() {
         }
     };
 
+    // --------------------------------------------------
+    // Delete Banner
+    // --------------------------------------------------
+
     const handleDelete = async (banner) => {
         const confirmed = window.confirm(
             `Are you sure you want to delete "${banner.name}" and all its images?`
@@ -492,6 +693,10 @@ function Banners() {
             );
         }
     };
+
+    // --------------------------------------------------
+    // Toggle Banner Status
+    // --------------------------------------------------
 
     const handleToggleStatus = async (banner) => {
         const formData = new FormData();
@@ -521,11 +726,92 @@ function Banners() {
         }
     };
 
-    const inputClass =
-        "w-full rounded-sm border border-white/10 bg-[#111213] px-4 py-3 text-sm text-[#f4f1e9] outline-none transition focus:border-[#c9a96e]";
+    // --------------------------------------------------
+    // Individual Image Content Fields
+    // --------------------------------------------------
 
-    const totalModalImages =
-        existingImages.length + images.length;
+    const renderImageDetailsFields = (
+        detail,
+        onChange,
+        disabled = false
+    ) => (
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div>
+                <label className="mb-2 block text-xs text-gray-400">
+                    Image Heading
+                </label>
+
+                <input
+                    type="text"
+                    maxLength={255}
+                    value={detail.heading || ""}
+                    disabled={disabled}
+                    onChange={(e) =>
+                        onChange("heading", e.target.value)
+                    }
+                    placeholder="Enter image heading"
+                    className={inputClass}
+                />
+            </div>
+
+            <div>
+                <label className="mb-2 block text-xs text-gray-400">
+                    Button Text
+                </label>
+
+                <input
+                    type="text"
+                    maxLength={100}
+                    value={detail.button_text || ""}
+                    disabled={disabled}
+                    onChange={(e) =>
+                        onChange("button_text", e.target.value)
+                    }
+                    placeholder="e.g. Shop Now"
+                    className={inputClass}
+                />
+            </div>
+
+            <div className="md:col-span-2">
+                <label className="mb-2 block text-xs text-gray-400">
+                    Image Description
+                </label>
+
+                <textarea
+                    rows={2}
+                    value={detail.description || ""}
+                    disabled={disabled}
+                    onChange={(e) =>
+                        onChange("description", e.target.value)
+                    }
+                    placeholder="Enter image description"
+                    className={inputClass}
+                />
+            </div>
+
+            <div className="md:col-span-2">
+                <label className="mb-2 block text-xs text-gray-400">
+                    Button Link
+                </label>
+
+                <input
+                    type="text"
+                    maxLength={2048}
+                    value={detail.button_link || ""}
+                    disabled={disabled}
+                    onChange={(e) =>
+                        onChange("button_link", e.target.value)
+                    }
+                    placeholder="/products"
+                    className={inputClass}
+                />
+            </div>
+        </div>
+    );
+
+    // --------------------------------------------------
+    // Render
+    // --------------------------------------------------
 
     return (
         <div className="min-h-screen bg-[#101113] p-5 text-[#f4f1e9] md:p-8">
@@ -549,8 +835,7 @@ function Banners() {
                 <button
                     type="button"
                     onClick={openAddModal}
-                    className="flex items-center justify-center gap-2 rounded-sm bg-[#c9a96e] px-5 py-3 text-sm font-semibold text-[#101113] transition hover:bg-[#dfc18b]"
-                >
+                   className="flex items-center justify-center gap-2 rounded-sm bg-[#c9a96e] px-5 py-3 text-sm font-semibold text-[#101113] shadow-md shadow-[#c9a96e]/20 transition-all duration-300 ease-in-out hover:-translate-y-1 hover:bg-[#dfc18b] hover:shadow-lg hover:shadow-[#c9a96e]/40 active:translate-y-0 active:scale-95"  >
                     <Plus size={18} />
                     Add New Banner
                 </button>
@@ -648,9 +933,7 @@ function Banners() {
                         type="text"
                         placeholder="Search banners..."
                         value={search}
-                        onChange={(e) =>
-                            setSearch(e.target.value)
-                        }
+                        onChange={(e) => setSearch(e.target.value)}
                         className={`${inputClass} pl-10`}
                     />
                 </div>
@@ -770,9 +1053,8 @@ function Banners() {
                                             : [];
 
                                     const imageCount =
-                                        bannerImages.length || (
-                                            banner.image_url ? 1 : 0
-                                        );
+                                        bannerImages.length ||
+                                        (banner.image_url ? 1 : 0);
 
                                     return (
                                         <tr
@@ -975,174 +1257,277 @@ function Banners() {
                                 </div>
 
                                 {totalModalImages > 0 && (
-                                    <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+                                    <div className="mt-4 space-y-4">
 
                                         {/* Existing Images */}
-                                        {existingImages.map((image, index) => (
-                                            <div
-                                                key={`existing-${image.id ?? index}`}
-                                                className="group relative overflow-hidden border border-white/10 bg-[#111213]"
-                                            >
-                                                <img
-                                                    src={image.image_url}
-                                                    alt={`Existing banner ${index + 1}`}
-                                                    className="h-28 w-full object-cover"
-                                                />
+                                        {existingImages.map((image, index) => {
+                                            const detail =
+                                                existingImageDetails[image.id] ||
+                                                createEmptyImageDetail();
 
-                                                <div className="p-2">
-                                                    <p className="truncate text-[10px] text-gray-400">
-                                                        Existing image {index + 1}
-                                                    </p>
-                                                </div>
+                                            const hasDatabaseRecord =
+                                                image.id !== null &&
+                                                image.id !== undefined;
 
-                                                <button
-                                                    type="button"
-                                                    onClick={() =>
-                                                        removeExistingImage(image)
-                                                    }
-                                                    className="absolute right-2 top-2 rounded-full bg-red-600 p-1.5 text-white shadow-lg transition hover:bg-red-500"
-                                                    title="Remove existing image"
+                                            return (
+                                                <div
+                                                    key={`existing-${image.id ?? index}`}
+                                                    className="border border-white/10 bg-[#111213] p-4"
                                                 >
-                                                    <X size={14} />
-                                                </button>
-                                            </div>
-                                        ))}
+                                                    <div className="mb-4 flex items-start gap-4">
+                                                        <img
+                                                            src={image.image_url}
+                                                            alt={`Existing banner ${index + 1}`}
+                                                            className="h-24 w-32 shrink-0 object-cover"
+                                                        />
+
+                                                        <div className="min-w-0 flex-1">
+                                                            <p className="text-sm text-gray-300">
+                                                                Existing Image {index + 1}
+                                                            </p>
+
+                                                            {form.display_type !== "single" && hasDatabaseRecord && (
+                                                                <label className="mt-3 flex items-center gap-2 text-xs text-gray-300">
+                                                                    <input
+                                                                        type="checkbox"
+                                                                        checked={detail.is_active !== false}
+                                                                        onChange={(e) =>
+                                                                            updateExistingImageDetail(
+                                                                                image.id,
+                                                                                "is_active",
+                                                                                e.target.checked
+                                                                            )
+                                                                        }
+                                                                        className="h-4 w-4 accent-[#c9a96e]"
+                                                                    />
+                                                                    Active Image
+                                                                </label>
+                                                            )}
+
+                                                            {form.display_type !== "single" && !hasDatabaseRecord && (
+                                                                <p className="mt-3 text-xs leading-5 text-amber-400">
+                                                                    This is a legacy image without an individual image record. Remove and upload it again to manage its individual content.
+                                                                </p>
+                                                            )}
+                                                        </div>
+
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                removeExistingImage(image)
+                                                            }
+                                                            className="rounded-full bg-red-600 p-1.5 text-white hover:bg-red-500"
+                                                            title="Remove existing image"
+                                                        >
+                                                            <X size={14} />
+                                                        </button>
+                                                    </div>
+
+                                                    {form.display_type !== "single" && hasDatabaseRecord && (
+                                                        renderImageDetailsFields(
+                                                            detail,
+                                                            (field, value) =>
+                                                                updateExistingImageDetail(
+                                                                    image.id,
+                                                                    field,
+                                                                    value
+                                                                )
+                                                        )
+                                                    )}
+                                                </div>
+                                            );
+                                        })}
 
                                         {/* Newly Selected Images */}
-                                        {imagePreviews.map((preview, index) => (
-                                            <div
-                                                key={`new-${index}`}
-                                                className="group relative overflow-hidden border border-white/10 bg-[#111213]"
-                                            >
-                                                <img
-                                                    src={preview}
-                                                    alt={`New banner ${index + 1}`}
-                                                    className="h-28 w-full object-cover"
-                                                />
+                                        {imagePreviews.map((preview, index) => {
+                                            const detail =
+                                                imageDetails[index] ||
+                                                createEmptyImageDetail();
 
-                                                <div className="p-2">
-                                                    <p className="truncate text-[10px] text-gray-400">
-                                                        {images[index]?.name || "New image"}
-                                                    </p>
-                                                </div>
-
-                                                <button
-                                                    type="button"
-                                                    onClick={() =>
-                                                        removeSelectedImage(index)
-                                                    }
-                                                    className="absolute right-2 top-2 rounded-full bg-red-600 p-1.5 text-white shadow-lg transition hover:bg-red-500"
-                                                    title="Remove selected image"
+                                            return (
+                                                <div
+                                                    key={`new-${index}`}
+                                                    className="border border-[#c9a96e]/30 bg-[#111213] p-4"
                                                 >
-                                                    <X size={14} />
-                                                </button>
-                                            </div>
-                                        ))}
+                                                    <div className="mb-4 flex items-start gap-4">
+                                                        <img
+                                                            src={preview}
+                                                            alt={`New banner ${index + 1}`}
+                                                            className="h-24 w-32 shrink-0 object-cover"
+                                                        />
+
+                                                        <div className="min-w-0 flex-1">
+                                                            <p className="truncate text-sm text-gray-300">
+                                                                {images[index]?.name || "New image"}
+                                                            </p>
+
+                                                            {form.display_type !== "single" && (
+                                                                <label className="mt-3 flex items-center gap-2 text-xs text-gray-300">
+                                                                    <input
+                                                                        type="checkbox"
+                                                                        checked={detail.is_active !== false}
+                                                                        onChange={(e) =>
+                                                                            updateNewImageDetail(
+                                                                                index,
+                                                                                "is_active",
+                                                                                e.target.checked
+                                                                            )
+                                                                        }
+                                                                        className="h-4 w-4 accent-[#c9a96e]"
+                                                                    />
+                                                                    Active Image
+                                                                </label>
+                                                            )}
+                                                        </div>
+
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                removeSelectedImage(index)
+                                                            }
+                                                            className="rounded-full bg-red-600 p-1.5 text-white hover:bg-red-500"
+                                                            title="Remove selected image"
+                                                        >
+                                                            <X size={14} />
+                                                        </button>
+                                                    </div>
+
+                                                    {form.display_type !== "single" && (
+                                                        renderImageDetailsFields(
+                                                            detail,
+                                                            (field, value) =>
+                                                                updateNewImageDetail(
+                                                                    index,
+                                                                    field,
+                                                                    value
+                                                                )
+                                                        )
+                                                    )}
+                                                </div>
+                                            );
+                                        })}
                                     </div>
                                 )}
                             </div>
 
                             {/* Basic Details */}
                             <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-                                <div className="md:col-span-2">
-                                    <label className="mb-2 block text-xs text-gray-400">
-                                        Banner Name *
-                                    </label>
-
-                                    <input
-                                        required
-                                        type="text"
-                                        maxLength={255}
-                                        value={form.name}
-                                        onChange={(e) =>
-                                            setForm({
-                                                ...form,
-                                                name: e.target.value,
-                                            })
-                                        }
-                                        placeholder="e.g. Summer Collection"
-                                        className={inputClass}
-                                    />
-                                </div>
-
-                                <div className="md:col-span-2">
-                                    <label className="mb-2 block text-xs text-gray-400">
-                                        Heading
-                                    </label>
-
-                                    <input
-                                        type="text"
-                                        maxLength={255}
-                                        value={form.heading}
-                                        onChange={(e) =>
-                                            setForm({
-                                                ...form,
-                                                heading: e.target.value,
-                                            })
-                                        }
-                                        placeholder="Enter banner heading"
-                                        className={inputClass}
-                                    />
-                                </div>
-
-                                <div className="md:col-span-2">
-                                    <label className="mb-2 block text-xs text-gray-400">
-                                        Description
-                                    </label>
-
-                                    <textarea
-                                        rows={3}
-                                        value={form.description}
-                                        onChange={(e) =>
-                                            setForm({
-                                                ...form,
-                                                description: e.target.value,
-                                            })
-                                        }
-                                        placeholder="Enter banner description"
-                                        className={inputClass}
-                                    />
-                                </div>
-
                                 <div>
-                                    <label className="mb-2 block text-xs text-gray-400">
-                                        Button Text
-                                    </label>
+    <label className="mb-2 block text-xs font-medium tracking-wide text-gray-300">
+        Button Text
+    </label>
 
-                                    <input
-                                        type="text"
-                                        maxLength={100}
-                                        value={form.button_text}
-                                        onChange={(e) =>
-                                            setForm({
-                                                ...form,
-                                                button_text: e.target.value,
-                                            })
-                                        }
-                                        placeholder="e.g. Shop Now"
-                                        className={inputClass}
-                                    />
-                                </div>
+    <input
+        type="text"
+        maxLength={100}
+        value={form.button_text}
+        onChange={(e) =>
+            setForm({
+                ...form,
+                button_text: e.target.value,
+            })
+        }
+        placeholder="e.g. Shop Now"
+        className={inputClass}
+    />
+</div>
 
-                                <div>
-                                    <label className="mb-2 block text-xs text-gray-400">
-                                        Button Link
-                                    </label>
+                                {form.display_type === "single" ? (
+                                    <>
+                                        <div className="md:col-span-2">
+                                            <label className="mb-2 block text-xs text-gray-400">
+                                                Heading
+                                            </label>
 
-                                    <input
-                                        type="text"
-                                        maxLength={2048}
-                                        value={form.button_link}
-                                        onChange={(e) =>
-                                            setForm({
-                                                ...form,
-                                                button_link: e.target.value,
-                                            })
-                                        }
-                                        placeholder="/products"
-                                        className={inputClass}
-                                    />
-                                </div>
+                                            <input
+                                                type="text"
+                                                maxLength={255}
+                                                value={form.heading}
+                                                onChange={(e) =>
+                                                    setForm({
+                                                        ...form,
+                                                        heading: e.target.value,
+                                                    })
+                                                }
+                                                placeholder="Enter banner heading"
+                                                className={inputClass}
+                                            />
+                                        </div>
+
+                                        <div className="md:col-span-2">
+                                            <label className="mb-2 block text-xs text-gray-400">
+                                                Description
+                                            </label>
+
+                                            <textarea
+                                                rows={3}
+                                                value={form.description}
+                                                onChange={(e) =>
+                                                    setForm({
+                                                        ...form,
+                                                        description: e.target.value,
+                                                    })
+                                                }
+                                                placeholder="Enter banner description"
+                                                className={inputClass}
+                                            />
+                                        </div>
+
+                                        <div>
+                                            <label >
+                                                Button Text
+                                            </label>
+
+                                            <input
+                                                type="text"
+                                                maxLength={100}
+                                                value={form.button_text}
+                                                onChange={(e) =>
+                                                    setForm({
+                                                        ...form,
+                                                        button_text: e.target.value,
+                                                    })
+                                                }
+                                                placeholder="e.g. Shop Now"
+                                                className={inputClass}
+                                            />
+                                        </div>
+
+                                        <div>
+                                            <label className="mb-2 block text-xs text-gray-400">
+                                                Button Link
+                                            </label>
+
+                                            <input
+                                                type="text"
+                                                maxLength={2048}
+                                                value={form.button_link}
+                                                onChange={(e) =>
+                                                    setForm({
+                                                        ...form,
+                                                        button_link: e.target.value,
+                                                    })
+                                                }
+                                                placeholder="/products"
+                                                className={inputClass}
+                                            />
+                                        </div>
+                                    </>
+                                ) : (
+                                    <div className="md:col-span-2 border border-[#c9a96e]/20 bg-[#c9a96e]/5 p-4">
+                                        <p className="text-sm text-[#c9a96e]">
+                                            Individual Image Content
+                                        </p>
+
+                                        <p className="mt-2 text-xs leading-5 text-gray-400">
+                                            Each image has its own heading,
+                                            description, button text, button
+                                            link and active status. Manage
+                                            these details inside the image
+                                            cards above.
+                                        </p>
+                                    </div>
+                                )}
                             </div>
 
                             {/* Placement Settings */}
