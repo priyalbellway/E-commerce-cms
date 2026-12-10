@@ -57,9 +57,32 @@ class BannerController extends Controller
             ->orderBy('id')
             ->get();
 
-        $banners->each(function ($banner) {
-            $this->addImageUrls($banner);
-        });
+         
+$banners = $banners->filter(function ($banner) {
+
+    // Check whether this banner has image records
+    $hasImageRecords = $banner->images->isNotEmpty();
+
+    if ($hasImageRecords) {
+        // Only active images should be visible publicly
+        $activeImages = $banner->images
+            ->where('is_active', true)
+            ->values();
+
+        // Hide the entire banner if all its images are inactive
+        if ($activeImages->isEmpty()) {
+            return false;
+        }
+
+        $banner->setRelation('images', $activeImages);
+    }
+
+    $this->addImageUrls($banner);
+
+    return true;
+
+})->values();
+
 
         return response()->json([
             'success' => true,
@@ -71,7 +94,7 @@ class BannerController extends Controller
         ]);
     }
 
-    // Admin: Get all banners
+    // Admin: Get all banners, including inactive images
     public function adminIndex(Request $request)
     {
         $query = Banner::with('images');
@@ -107,10 +130,21 @@ class BannerController extends Controller
 
             'image' => 'required_without:images|image|mimes:jpeg,png,jpg,webp|max:5120',
 
+            // Metadata for newly uploaded images
+            'image_details' => 'sometimes|array',
+            'image_details.*' => 'array',
+            'image_details.*.heading' => 'nullable|string|max:255',
+            'image_details.*.description' => 'nullable|string',
+            'image_details.*.button_text' => 'nullable|string|max:100',
+            'image_details.*.button_link' => 'nullable|string|max:2048',
+            'image_details.*.is_active' => 'sometimes|boolean',
+
+            // Banner-level content (used by single banners)
             'heading' => 'nullable|string|max:255',
             'description' => 'nullable|string',
             'button_text' => 'nullable|string|max:100',
             'button_link' => 'nullable|string|max:2048',
+
             'placement_key' => 'required|string|max:100',
 
             'display_type' => [
@@ -165,15 +199,16 @@ class BannerController extends Controller
             ], 422);
         }
 
+        $imageDetails = $validated['image_details'] ?? [];
         $storedImages = [];
 
         try {
             $banner = DB::transaction(function () use (
                 $validated,
                 $images,
+                $imageDetails,
                 &$storedImages
             ) {
-                // Store all images
                 $imagePaths = [];
 
                 foreach ($images as $index => $image) {
@@ -183,7 +218,7 @@ class BannerController extends Controller
                     $imagePaths[] = $path;
                 }
 
-                // Create only ONE banner record
+                // Create one banner record
                 $banner = Banner::create([
                     'name' => $validated['name'],
                     'image' => $imagePaths[0],
@@ -197,10 +232,17 @@ class BannerController extends Controller
                     'is_active' => $validated['is_active'] ?? true,
                 ]);
 
-                // Attach all images to this one banner
+                // Create image records with individual content
                 foreach ($imagePaths as $index => $path) {
+                    $details = $imageDetails[$index] ?? [];
+
                     $banner->images()->create([
                         'image' => $path,
+                        'heading' => $details['heading'] ?? null,
+                        'description' => $details['description'] ?? null,
+                        'button_text' => $details['button_text'] ?? null,
+                        'button_link' => $details['button_link'] ?? null,
+                        'is_active' => $details['is_active'] ?? true,
                         'sort_order' => $index,
                     ]);
                 }
@@ -244,10 +286,30 @@ class BannerController extends Controller
             'removed_image_ids' => 'sometimes|array',
             'removed_image_ids.*' => 'integer',
 
+            // Metadata for newly uploaded images
+            'image_details' => 'sometimes|array',
+            'image_details.*' => 'array',
+            'image_details.*.heading' => 'nullable|string|max:255',
+            'image_details.*.description' => 'nullable|string',
+            'image_details.*.button_text' => 'nullable|string|max:100',
+            'image_details.*.button_link' => 'nullable|string|max:2048',
+            'image_details.*.is_active' => 'sometimes|boolean',
+
+            // Metadata updates for existing images
+            'existing_image_details' => 'sometimes|array',
+            'existing_image_details.*' => 'array',
+            'existing_image_details.*.heading' => 'sometimes|nullable|string|max:255',
+            'existing_image_details.*.description' => 'sometimes|nullable|string',
+            'existing_image_details.*.button_text' => 'sometimes|nullable|string|max:100',
+            'existing_image_details.*.button_link' => 'sometimes|nullable|string|max:2048',
+            'existing_image_details.*.is_active' => 'sometimes|boolean',
+
+            // Banner-level content
             'heading' => 'sometimes|nullable|string|max:255',
             'description' => 'sometimes|nullable|string',
             'button_text' => 'sometimes|nullable|string|max:100',
             'button_link' => 'sometimes|nullable|string|max:2048',
+
             'placement_key' => 'sometimes|required|string|max:100',
 
             'display_type' => [
@@ -266,20 +328,17 @@ class BannerController extends Controller
         $uploadedImages = $request->file('images', []);
         $legacySingleImage = false;
 
-        // Old frontend sends "image" when replacing one image.
-        // Treat it as replacement of the existing image collection.
+        // Old frontend sends "image" when replacing one image
         if (empty($uploadedImages) && $request->hasFile('image')) {
             $uploadedImages = [$request->file('image')];
             $legacySingleImage = true;
         }
 
         $removedIds = $validated['removed_image_ids'] ?? [];
-
         $existingImages = $banner->images;
 
         // Verify that every removed image belongs to this banner
-        $imagesToRemove = $existingImages
-            ->whereIn('id', $removedIds);
+        $imagesToRemove = $existingImages->whereIn('id', $removedIds);
 
         if ($imagesToRemove->count() !== count(array_unique($removedIds))) {
             return response()->json([
@@ -332,6 +391,23 @@ class BannerController extends Controller
             ], 422);
         }
 
+        $imageDetails = $validated['image_details'] ?? [];
+        $existingImageDetails = $validated['existing_image_details'] ?? [];
+
+        // Verify that metadata IDs belong to this banner
+        $existingImageIds = $existingImages->pluck('id')->map(
+            fn ($imageId) => (string) $imageId
+        )->all();
+
+        foreach (array_keys($existingImageDetails) as $imageId) {
+            if (!in_array((string) $imageId, $existingImageIds, true)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'One or more image details do not belong to this banner.',
+                ], 422);
+            }
+        }
+
         $storedImages = [];
         $oldImagePaths = [];
 
@@ -345,6 +421,8 @@ class BannerController extends Controller
                 $validated,
                 $uploadedImages,
                 $imagesToRemove,
+                $imageDetails,
+                $existingImageDetails,
                 &$storedImages
             ) {
                 $updateData = $validated;
@@ -352,17 +430,30 @@ class BannerController extends Controller
                 unset(
                     $updateData['images'],
                     $updateData['image'],
-                    $updateData['removed_image_ids']
+                    $updateData['removed_image_ids'],
+                    $updateData['image_details'],
+                    $updateData['existing_image_details']
                 );
 
                 $banner->update($updateData);
 
-                // Delete only the selected image records
+                // Update metadata of existing images
+                foreach ($existingImageDetails as $imageId => $details) {
+                    $image = $banner->images()
+                        ->where('id', $imageId)
+                        ->first();
+
+                    if ($image) {
+                        $image->update($details);
+                    }
+                }
+
+                // Delete selected image records
                 foreach ($imagesToRemove as $image) {
                     $image->delete();
                 }
 
-                // Add newly uploaded images
+                // Append newly uploaded images
                 $nextSortOrder = (int) $banner->images()
                     ->max('sort_order') + 1;
 
@@ -371,13 +462,20 @@ class BannerController extends Controller
 
                     $storedImages[] = $path;
 
+                    $details = $imageDetails[$index] ?? [];
+
                     $banner->images()->create([
                         'image' => $path,
+                        'heading' => $details['heading'] ?? null,
+                        'description' => $details['description'] ?? null,
+                        'button_text' => $details['button_text'] ?? null,
+                        'button_link' => $details['button_link'] ?? null,
+                        'is_active' => $details['is_active'] ?? true,
                         'sort_order' => $nextSortOrder + $index,
                     ]);
                 }
 
-                // Keep old image column synced with first image
+                // Keep legacy image column synced with first image
                 $firstImage = $banner->images()
                     ->orderBy('sort_order')
                     ->orderBy('id')

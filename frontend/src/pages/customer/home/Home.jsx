@@ -356,20 +356,58 @@ function Home() {
     };
 
     // Convert every banner image into a slide while retaining its text and link.
-    const makeBannerSlides = (records) =>
-        records.flatMap((banner) => {
-            const images = Array.isArray(banner.images) && banner.images.length
+    
+// Convert every banner image into a slide with its own content.
+const makeBannerSlides = (records) =>
+    records.flatMap((banner) => {
+        const images =
+            Array.isArray(banner.images) && banner.images.length
                 ? banner.images
-                : Array.isArray(banner.banner_images) && banner.banner_images.length
+                : Array.isArray(banner.banner_images) &&
+                    banner.banner_images.length
                     ? banner.banner_images
                     : [banner];
 
-            return images.map((image) => ({
+        return images.map((image, index) => {
+            const isSingle = banner.display_type === "single";
+
+            return {
                 ...banner,
-                image_url: image.image_url || image.url || image.path || image.image || banner.image_url || banner.image,
-                image_id: image.id || `${banner.id}-${image.sort_order || 0}`,
-            }));
-        }).filter((banner) => banner.image_url);
+
+                // Use banner-level content for Single Banner.
+                // Use individual image content for Slider / Multiple.
+                heading: isSingle
+                    ? banner.heading || ""
+                    : image.heading ?? "",
+
+                description: isSingle
+                    ? banner.description || ""
+                    : image.description ?? "",
+
+                button_text: isSingle
+                    ? banner.button_text || ""
+                    : image.button_text ?? "",
+
+                button_link: isSingle
+                    ? banner.button_link || ""
+                    : image.button_link ?? "",
+
+                // Individual image URL.
+                image_url:
+                    image.image_url ||
+                    image.url ||
+                    image.path ||
+                    image.image ||
+                    banner.image_url ||
+                    banner.image,
+
+                image_id:
+                    image.id ??
+                    `${banner.id}-${image.sort_order ?? index}`,
+            };
+        });
+    }).filter((banner) => banner.image_url);
+
 
     const formatPrice = (value) => {
         if (value === null || value === undefined || value === "") {
@@ -780,31 +818,37 @@ function Home() {
                                             </p>
                                         )}
 
-                                        {banner?.button_text && (
-                                            <div className="mt-8 flex flex-wrap items-center gap-3 text-white">
-                                                {isExternal ? (
-                                                    <a
-                                                        href={buttonLink}
-                                                        target="_blank"
-                                                        rel="noreferrer"
-                                                        className="group inline-flex items-center gap-5 bg-[#e0c69b] px-7 py-4 text-[10px] font-bold uppercase tracking-[0.18em] text-[#211f1a] transition-all duration-300 hover:bg-white"
-                                                    >
-                                                        {banner.button_text}
-                                                        <ArrowUpRight size={16} className="transition-transform duration-300 group-hover:translate-x-1 group-hover:-translate-y-1" />
-                                                    </a>
-                                                ) : (
-                                                    <Link
-                                                        to={buttonLink}
-                                                        className="group inline-flex items-center gap-5 bg-[#e0c69b] px-7 py-4 text-[10px] font-bold uppercase tracking-[0.18em] text-[#211f1a] transition-all duration-300 hover:bg-white"
-                                                    >
-                                                        {banner.button_text}
-                                                        <ArrowUpRight size={16} className="transition-transform duration-300 group-hover:translate-x-1 group-hover:-translate-y-1" />
-                                                    </Link>
-                                                )}
+                                       {banner?.button_text && (
+    isExternal ? (
+        <a
+            href={buttonLink}
+            target="_blank"
+            rel="noreferrer"
+            className="group mt-7 inline-flex items-center gap-2 bg-[#e0c69b] px-4 py-2.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#211f1a] transition-all duration-300 hover:-translate-y-0.5 hover:bg-white"
+        >
+            {banner.button_text}
+            <ArrowUpRight
+                size={13}
+                className="transition-transform duration-300 group-hover:translate-x-1 group-hover:-translate-y-1"
+            />
+        </a>
+    ) : (
+        <Link
+            to={buttonLink}
+            className="group mt-7 inline-flex items-center gap-2 bg-[#e0c69b] px-4 py-2.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#211f1a] transition-all duration-300 hover:-translate-y-0.5 hover:bg-white"
+        >
+            {banner.button_text}
+            <ArrowUpRight
+                size={13}
+                className="transition-transform duration-300 group-hover:translate-x-1 group-hover:-translate-y-1"
+            />
+        </Link>
+    )
+)}
                                             </div>
-                                        )}
+                                    
                                     </div>
-                                </div>
+                            
                             );
                         })()}
 
