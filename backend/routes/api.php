@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\SubcategoryGroupController;
 use App\Http\Controllers\Api\CartController;
 use App\Http\Controllers\Api\SiteContentController;
 use App\Http\Controllers\Api\BannerController;
+use App\Http\Controllers\Api\CouponController;
 
 // PUBLIC AUTH ROUTES
 Route::post('/register', [AuthController::class, 'register']);
@@ -142,6 +143,21 @@ Route::middleware('permission:manage-site-content')->group(function () {
     Route::delete('/admin/banners/{id}', [BannerController::class, 'destroy']);
 
 });
+
+    // COUPON MANAGEMENT
+    Route::middleware('permission:manage-coupons')->group(function () {
+        Route::get('/admin/coupons', [CouponController::class, 'index']);
+        Route::get('/admin/coupons/{id}', [CouponController::class, 'show']);
+        Route::post('/admin/coupons', [CouponController::class, 'store']);
+        Route::put('/admin/coupons/{id}', [CouponController::class, 'update']);
+        Route::delete('/admin/coupons/{id}', [CouponController::class, 'destroy']);
+    });
+
+    // CUSTOMER COUPON ROUTE
+Route::get('/customer/coupons', [CouponController::class, 'customerCoupons']);
+
+// APPLY CUSTOMER COUPON
+Route::post('/customer/coupons/apply', [CouponController::class, 'applyCoupon']);
 
     // CATEGORY MANAGEMENT
     Route::middleware('permission:create-categories')->post(

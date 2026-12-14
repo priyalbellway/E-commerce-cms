@@ -9,6 +9,7 @@ import {
     Layers,
     FolderTree,
     Images,
+    TicketPercent,
     LogOut,
 } from "lucide-react";
 
@@ -60,6 +61,17 @@ function Sidebar({ onLogout }) {
         },
             ],
         },
+
+        {
+    title: "OFFERS & DISCOUNTS",
+    items: [
+        {
+            name: "Coupons",
+            path: "/admin/coupons",
+            icon: TicketPercent,
+        },
+    ],
+},
 
      
     ];

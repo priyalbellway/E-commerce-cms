@@ -37,6 +37,11 @@ import Brands from "./pages/admin/brands/Brands";
 import AddBrand from "./pages/admin/brands/AddBrand";
 import EditBrand from "./pages/admin/brands/EditBrand";
 
+// Admin Coupon Management
+import Coupons from "./pages/admin/coupons/Coupons";
+import AddCoupon from "./pages/admin/coupons/AddCoupon";
+import EditCoupon from "./pages/admin/coupons/EditCoupon";
+
 // Admin Subcategory Management
 import Subcategories from "./pages/admin/subcategories/Subcategories";
 import AddSubcategory from "./pages/admin/subcategories/AddSubcategory";
@@ -117,8 +122,13 @@ function App() {
 
                     
 
-                  {/* Banner Management */}
+                  {/* Banner Management */} 
                <Route path="banners" element={<Banners />} />
+
+               {/* Coupon Management */}
+<Route path="coupons" element={<Coupons />} />
+<Route path="coupons/add" element={<AddCoupon />} />
+<Route path="coupons/edit/:id" element={<EditCoupon />} />
                   
                 </Route>
             </Route>

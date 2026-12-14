@@ -12,6 +12,7 @@ use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use App\Models\CouponUsage;
 
 
 #[Fillable(['name', 'email', 'password', 'google_id'])]
@@ -33,6 +34,11 @@ public function cartItems(): HasMany
     return $this->hasMany(CartItem::class);
 }
 
+// Customer coupon usage records
+public function couponUsages(): HasMany
+{
+    return $this->hasMany(CouponUsage::class);
+}
 
     protected function casts(): array
     {

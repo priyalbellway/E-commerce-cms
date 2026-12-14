@@ -18,11 +18,19 @@ import {
 } from "../../../services/cartService";
 
 import Navbar from "../components/Navbar";
+import { getCustomerCoupons, applyCoupon } from "../../../services/couponService";
 
 function Cart() {
     const [cartItems, setCartItems] = useState([]);
     const [loading, setLoading] = useState(true);
     const [updatingId, setUpdatingId] = useState(null);
+
+    const [coupons, setCoupons] = useState([]);
+const [couponLoading, setCouponLoading] = useState(true);
+const [applyingCouponId, setApplyingCouponId] = useState(null);
+const [appliedCoupon, setAppliedCoupon] = useState(null);
+const [appliedCouponId, setAppliedCouponId] = useState(null);
+const [couponError, setCouponError] = useState("");
 
     const API_URL = (import.meta.env.VITE_API_BASE_URL || "")
         .replace(/\/api\/?$/, "")
@@ -40,8 +48,59 @@ function Cart() {
         }
     };
 
+    const fetchCoupons = async () => {
+    try {
+        setCouponLoading(true);
+
+        const response = await getCustomerCoupons();
+
+        setCoupons(response.data.data || []);
+    } catch (error) {
+        console.error("Error fetching coupons:", error);
+        setCoupons([]);
+    } finally {
+        setCouponLoading(false);
+    }
+};
+
+const handleApplyCoupon = async (couponId) => {
+    try {
+        setApplyingCouponId(couponId);
+        setCouponError("");
+
+        const response = await applyCoupon(couponId);
+
+        if (response.data.status) {
+    setAppliedCoupon(response.data.data);
+    setAppliedCouponId(couponId);
+    setCouponError("");
+}
+    } catch (error) {
+        console.error("Error applying coupon:", error);
+
+        setAppliedCoupon(null);
+        setAppliedCouponId(null);
+
+        setCouponError(
+            error.response?.data?.message ||
+            "Unable to apply coupon. Please try again."
+        );
+    } finally {
+        setApplyingCouponId(null);
+    }
+};
+
+// Remove applied coupon
+ const handleRemoveCoupon = () => {
+    setAppliedCoupon(null);
+    
+    setAppliedCouponId(null);
+    setCouponError("");
+};
+
     useEffect(() => {
         fetchCart();
+        fetchCoupons();
     }, []);
 
     // Calculate total quantity
@@ -58,6 +117,16 @@ function Cart() {
 
         return total + price * Number(item.quantity || 0);
     }, 0);
+
+    // Coupon discount
+const couponDiscount = appliedCoupon
+    ? Number(appliedCoupon.discount || 0)
+    : 0;
+
+// Final payable amount
+const finalTotal = appliedCoupon
+    ? Number(appliedCoupon.final_total ?? grandTotal)
+    : grandTotal;
 
     // Get product image
     const getImageUrl = (item) => {
@@ -92,50 +161,61 @@ function Cart() {
         return `${API_URL}/storage/${cleanPath}`;
     };
 
-    // Update quantity
-    const handleQuantityChange = async (item, newQuantity) => {
-        if (newQuantity < 1) return;
+     // Update quantity
+const handleQuantityChange = async (item, newQuantity) => {
+    if (newQuantity < 1) return;
 
-        try {
-            setUpdatingId(item.id);
+    try {
+        setUpdatingId(item.id);
 
-            await updateCart(item.id, {
-                quantity: newQuantity,
-            });
+        await updateCart(item.id, {
+            quantity: newQuantity,
+        });
 
-            await fetchCart();
-        } catch (error) {
-            const message =
-                error.response?.data?.message ||
-                "Something went wrong.";
+        await fetchCart();
 
-            alert(
-                message === "Out of Stock"
-                    ? "Out of Stock"
-                    : message
-            );
-        } finally {
-            setUpdatingId(null);
+        // Recalculate applied coupon after quantity update
+        if (appliedCouponId) {
+            await handleApplyCoupon(appliedCouponId);
         }
-    };
+
+    } catch (error) {
+        const message =
+            error.response?.data?.message ||
+            "Something went wrong.";
+
+        alert(
+            message === "Out of Stock"
+                ? "Out of Stock"
+                : message
+        );
+    } finally {
+        setUpdatingId(null);
+    }
+};
 
     // Remove item
-    const handleRemoveItem = async (id) => {
-        try {
-            setUpdatingId(id);
+const handleRemoveItem = async (id) => {
+    try {
+        setUpdatingId(id);
 
-            await removeCartItem(id);
+        await removeCartItem(id);
 
-            await fetchCart();
-        } catch (error) {
-            alert(
-                error.response?.data?.message ||
-                "Unable to remove item from cart."
-            );
-        } finally {
-            setUpdatingId(null);
+        await fetchCart();
+
+        // Recalculate applied coupon after removing item
+        if (appliedCouponId) {
+            await handleApplyCoupon(appliedCouponId);
         }
-    };
+    } catch (error) {
+        alert(
+            error.response?.data?.message ||
+            "Unable to remove item from cart."
+        );
+    } finally {
+        setUpdatingId(null);
+    }
+};
 
     // Loading screen
     if (loading) {
@@ -444,6 +524,168 @@ function Cart() {
                                         </span>
                                     </div>
 
+                                    {/* COUPON SECTION */}
+<div className="border-b border-[#e7e4dc] py-5">
+
+    <div className="mb-4 flex items-center justify-between">
+        <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-[#24231f]">
+            Available Coupons
+        </h3>
+
+        <span className="text-[10px] text-[#858179]">
+            {coupons.length} Available
+        </span>
+    </div>
+
+    {couponLoading ? (
+        <p className="text-xs text-[#858179]">
+            Loading coupons...
+        </p>
+    ) : coupons.length === 0 ? (
+        <p className="text-xs text-[#858179]">
+            No coupons available.
+        </p>
+    ) : (
+        <div className="max-h-64 space-y-3 overflow-y-auto pr-1">
+
+            {coupons.map((coupon) => {
+    const isAvailable =
+        coupon.customer_status === "available";
+
+    const minimumOrderAmount = Number(
+        coupon.minimum_order_amount || 0
+    );
+
+    const isMinimumOrderMet =
+        grandTotal >= minimumOrderAmount;
+
+    const remainingAmount = Math.max(
+        0,
+        minimumOrderAmount - grandTotal
+    );
+
+    const canApplyCoupon =
+        isAvailable && isMinimumOrderMet;
+
+                const isApplied =
+                    appliedCoupon?.coupon?.id === coupon.id ||
+                    appliedCoupon?.coupon_id === coupon.id ||
+                    appliedCoupon?.id === coupon.id;
+
+                return (
+                    <div
+                        key={coupon.id}
+                        className={`border p-3 ${
+                            isAvailable
+                                ? "border-[#e7e4dc] bg-[#faf9f6]"
+                                : "border-[#eeeae2] bg-[#f5f4f1] opacity-60"
+                        }`}
+                    >
+                        <div className="flex items-start justify-between gap-3">
+
+                            <div>
+                                <p className="text-xs font-semibold tracking-wide text-[#a88952]">
+                                    {coupon.code}
+                                </p>
+
+                                <p className="mt-1 text-sm font-medium text-[#24231f]">
+                                    {coupon.discount_type === "percentage"
+                                        ? `${Number(coupon.discount_value)}% OFF`
+                                        : `₹${Number(coupon.discount_value).toLocaleString("en-IN")} OFF`}
+                                </p>
+
+                                <p className="mt-1 text-[10px] text-[#858179]">
+                                    Minimum order: ₹
+                                    {Number(coupon.minimum_order_amount).toLocaleString("en-IN")}
+                                </p>
+
+                                {coupon.maximum_discount && (
+                                    <p className="mt-1 text-[10px] text-[#858179]">
+                                        Maximum discount: ₹
+                                        {Number(coupon.maximum_discount).toLocaleString("en-IN")}
+                                    </p>
+                                )}
+
+                                {/* <p className="mt-1 text-[10px] text-[#858179]">
+                                    Used: {coupon.used_count} / {coupon.usage_limit_per_user}
+                                    {" · "}
+                                    Remaining: {coupon.remaining_uses}
+                                </p>
+
+                                {!isAvailable && (
+                                    <p className="mt-2 text-[10px] font-medium capitalize text-red-500">
+                                        {coupon.customer_status.replace("_", " ")}
+                                    </p>
+                                )} */}
+                            </div>
+
+                            <button
+    type="button"
+    disabled={
+    applyingCouponId !== null ||
+    (!isApplied && !canApplyCoupon)
+}
+    onClick={() =>
+        isApplied
+            ? handleRemoveCoupon()
+            : handleApplyCoupon(coupon.id)
+    }
+    className={`shrink-0 px-3 py-2 text-[10px] font-semibold uppercase tracking-wider transition ${
+    isApplied
+        ? "border border-red-300 bg-white text-red-600 hover:bg-red-50"
+        : !canApplyCoupon
+        ? "cursor-not-allowed bg-[#e8e6e0] text-[#999]"
+        : "bg-[#24231f] text-white hover:bg-[#a88952]"
+}`}
+>
+    {applyingCouponId === coupon.id
+        ? "Applying..."
+        : isApplied
+        ? "Remove"
+        : "Apply"}
+</button>
+{isAvailable && !isMinimumOrderMet && !isApplied && (
+    <p className="mt-2 text-right text-[10px] leading-4 text-[#a88952]">
+        Add ₹
+        {remainingAmount.toLocaleString("en-IN", {
+            maximumFractionDigits: 2,
+        })}
+        {" "}more to use
+    </p>
+)}
+
+                        </div>
+                    </div>
+                );
+            })}
+
+        </div>
+    )}
+
+    {couponError && (
+        <p className="mt-3 text-[11px] text-red-500">
+            {couponError}
+        </p>
+    )}
+
+    {appliedCoupon && (
+        <div className="mt-3 border border-[#d9e5d5] bg-[#f5faf3] p-3">
+            <p className="text-xs font-semibold text-green-700">
+                Coupon applied successfully!
+            </p>
+
+            <p className="mt-1 text-[11px] text-green-700">
+                You saved ₹
+                {Number(appliedCoupon.discount).toLocaleString("en-IN", {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                })}
+            </p>
+        </div>
+    )}
+
+</div>
+
                                     <div className="flex justify-between gap-3 text-xs">
                                         <span className="text-[#858179]">
                                             Shipping
@@ -454,6 +696,21 @@ function Cart() {
                                         </span>
                                     </div>
 
+                                    {appliedCoupon && (
+    <div className="flex justify-between text-xs">
+        <span className="text-green-700">
+            Coupon Discount
+        </span>
+
+        <span className="font-medium text-green-700">
+            - ₹{couponDiscount.toLocaleString("en-IN", {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+            })}
+        </span>
+    </div>
+)}
+
                                 </div>
 
                                 {/* GRAND TOTAL */}
@@ -463,10 +720,10 @@ function Cart() {
                                     </span>
 
                                     <span className="text-xl font-medium tabular-nums text-[#a88952]">
-                                        ₹{grandTotal.toLocaleString("en-IN", {
-                                            minimumFractionDigits: 2,
-                                            maximumFractionDigits: 2,
-                                        })}
+                                        ₹{finalTotal.toLocaleString("en-IN", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+})}
                                     </span>
                                 </div>
 
