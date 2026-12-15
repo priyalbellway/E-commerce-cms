@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\SiteContentController;
 use App\Http\Controllers\Api\BannerController;
 use App\Http\Controllers\Api\CouponController;
 use App\Http\Controllers\Api\WishlistController;
+use App\Http\Controllers\Api\CustomerAddressController;
 
 // PUBLIC AUTH ROUTES
 Route::post('/register', [AuthController::class, 'register']);
@@ -50,6 +51,7 @@ Route::get('/banners', [BannerController::class, 'index']);
 Route::middleware('auth:sanctum')->group(function () {
 
     Route::get('/user', [AuthController::class, 'profile']);
+    Route::put('/user/profile', [AuthController::class, 'updateProfile']);
     Route::post('/logout', [AuthController::class, 'logout']);
 
     // CART ROUTES
@@ -67,6 +69,17 @@ Route::delete('/cart/clear',[CartController::class, 'clearCart']);
     Route::delete('/customer/wishlist/{id}', [WishlistController::class, 'destroy']);
 
     Route::get('/customer/wishlist/count', [WishlistController::class, 'count']);
+
+    // CUSTOMER ADDRESS MANAGEMENT
+Route::get('/customer/addresses', [CustomerAddressController::class, 'index']);
+
+Route::post('/customer/addresses', [CustomerAddressController::class, 'store']);
+
+Route::put('/customer/addresses/{id}', [CustomerAddressController::class, 'update']);
+
+Route::delete('/customer/addresses/{id}', [CustomerAddressController::class, 'destroy']);
+
+Route::patch('/customer/addresses/{id}/default', [CustomerAddressController::class, 'setDefault']);
 
     // Brand Routes
 Route::middleware('permission:manage-brands')->group(function () {

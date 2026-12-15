@@ -21,6 +21,8 @@ import ForgotPassword from "./pages/auth/customer/ForgotPassword";
 import ResetPassword from "./pages/auth/customer/ResetPassword";
 import Cart from "./pages/customer/cart/Cart";
 import Wishlist from "./pages/customer/wishlist/Wishlist";
+import Profile from "./pages/auth/customer/profile/Profile";
+import Addresses from "./pages/auth/customer/profile/Addresses";
 
 // Admin Authentication
 import AdminLogin from "./pages/auth/admin/AdminLogin";
@@ -84,9 +86,10 @@ function App() {
             <Route path="/cart" element={<Cart />} />
             <Route path="/wishlist" element={<Wishlist />} />
 
-            {/* Customer Protected Routes */}
-            {/* Add customer-only protected pages here when needed */}
+                   {/* customer profile and address */}
 
+            <Route path="/profile" element={<Profile />} />
+            <Route path="/addresses" element={<Addresses />} />
             {/* Admin Protected Routes */}
             <Route element={<AdminRoute allowedRoles={["Admin"]} />}>
                 <Route path="/admin" element={<AdminLayout />}>

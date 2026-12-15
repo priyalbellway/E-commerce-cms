@@ -14,6 +14,8 @@ use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Validator;
 
+use Illuminate\Support\Facades\Storage;
+
 class AuthController extends Controller
 {
     // REGISTER CUSTOMER
@@ -330,20 +332,74 @@ public function googleExchange(Request $request)
     }
 
 
-    // GET LOGGED-IN USER
-    public function profile(Request $request)
-    {
-        $user = $request->user();
+    
+// GET LOGGED-IN USER PROFILE
+public function profile(Request $request)
+{
+    $user = $request->user();
 
-        return response()->json([
-            'status' => true,
-            'user' => [
-                'id' => $user->id,
-                'name' => $user->name,
-                'email' => $user->email,
-                'roles' => $user->getRoleNames(),
-                'permissions' => $user->getAllPermissions()->pluck('name'),
-            ],
-        ]);
+    return response()->json([
+        'status' => true,
+        'user' => [
+            'id' => $user->id,
+            'name' => $user->name,
+            'email' => $user->email,
+            'phone' => $user->phone,
+            'profile_image' => $user->profile_image
+                ? asset('storage/' . $user->profile_image)
+                : null,
+            'date_of_birth' => $user->date_of_birth,
+            'gender' => $user->gender,
+            'roles' => $user->getRoleNames(),
+            'permissions' => $user->getAllPermissions()->pluck('name'),
+        ],
+    ]);
+}
+
+// UPDATE CUSTOMER PROFILE
+public function updateProfile(Request $request)
+{
+    $user = $request->user();
+
+    $validated = $request->validate([
+        'name' => 'required|string|max:255',
+        'email' => 'required|email|max:255|unique:users,email,' . $user->id,
+        'phone' => 'nullable|string|max:20',
+        'date_of_birth' => 'nullable|date|before_or_equal:today',
+        'gender' => 'nullable|in:Male,Female,Other',
+        'profile_image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
+    ]);
+
+    if ($request->hasFile('profile_image')) {
+
+        // Delete old profile image
+        if ($user->profile_image) {
+            Storage::disk('public')->delete($user->profile_image);
+        }
+
+        // Store new profile image
+        $validated['profile_image'] = $request
+            ->file('profile_image')
+            ->store('profiles', 'public');
     }
+
+    $user->update($validated);
+
+    return response()->json([
+        'status' => true,
+        'message' => 'Profile updated successfully.',
+        'user' => [
+            'id' => $user->id,
+            'name' => $user->name,
+            'email' => $user->email,
+            'phone' => $user->phone,
+            'profile_image' => $user->profile_image
+                ? asset('storage/' . $user->profile_image)
+                : null,
+            'date_of_birth' => $user->date_of_birth,
+            'gender' => $user->gender,
+        ],
+    ]);
+}
+
 }

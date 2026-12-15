@@ -564,27 +564,47 @@ useEffect(() => {
                                 </p>
 
                                 {isCustomerAuthenticated ? (
-                                    <>
-                                        <div className="border-b border-[#eeeae3] pb-4">
-                                            <p className="text-sm font-semibold text-[#292720]">
-                                                {user?.name}
-                                            </p>
+    <>
+        <div className="border-b border-[#eeeae3] pb-4">
+            <p className="text-sm font-semibold text-[#292720]">
+                {user?.name}
+            </p>
 
-                                            <p className="mt-1 break-all text-[11px] text-[#89847b]">
-                                                {user?.email}
-                                            </p>
-                                        </div>
+            <p className="mt-1 break-all text-[11px] text-[#89847b]">
+                {user?.email}
+            </p>
+        </div>
 
-                                        <button
-                                            type="button"
-                                            onClick={handleLogout}
-                                            className="mt-4 flex w-full items-center justify-between border border-[#e5dfd3] px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#554b3b] transition hover:border-[#b99b68] hover:bg-[#f8f6f1] hover:text-[#a88b5b]"
-                                        >
-                                            Logout
-                                            <ArrowRight size={15} />
-                                        </button>
-                                    </>
-                                ) : (
+        <div className="flex flex-col gap-1 py-3">
+            <Link
+                to="/profile"
+                onClick={() => setProfileOpen(false)}
+                className="flex items-center justify-between px-3 py-3 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#554b3b] transition hover:bg-[#f8f6f1] hover:text-[#a88b5b]"
+            >
+                My Profile
+                <ArrowRight size={15} />
+            </Link>
+
+            <Link
+                to="/addresses"
+                onClick={() => setProfileOpen(false)}
+                className="flex items-center justify-between px-3 py-3 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#554b3b] transition hover:bg-[#f8f6f1] hover:text-[#a88b5b]"
+            >
+                My Addresses
+                <ArrowRight size={15} />
+            </Link>
+        </div>
+
+        <button
+            type="button"
+            onClick={handleLogout}
+            className="mt-2 flex w-full items-center justify-between border border-[#e5dfd3] px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#554b3b] transition hover:border-[#b99b68] hover:bg-[#f8f6f1] hover:text-[#a88b5b]"
+        >
+            Logout
+            <ArrowRight size={15} />
+        </button>
+    </>
+) : (
                                     <div className="flex flex-col gap-3">
                                         <p className="text-[12px] leading-5 text-[#89847b]">
                                             Sign in to continue shopping.

@@ -16,7 +16,16 @@ use App\Models\CouponUsage;
 use App\Models\Wishlist;
 
 
-#[Fillable(['name', 'email', 'password', 'google_id'])]
+#[Fillable([
+    'name',
+    'email',
+    'password',
+    'google_id',
+    'phone',
+    'profile_image',
+    'date_of_birth',
+    'gender',
+])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -35,6 +44,7 @@ public function cartItems(): HasMany
     return $this->hasMany(CartItem::class);
 }
 
+
 // Customer coupon usage records
 public function couponUsages(): HasMany
 {
@@ -45,6 +55,11 @@ public function couponUsages(): HasMany
 public function wishlists(): HasMany
 {
     return $this->hasMany(Wishlist::class);
+}
+
+public function addresses(): HasMany
+{
+    return $this->hasMany(CustomerAddress::class);
 }
 
     protected function casts(): array
