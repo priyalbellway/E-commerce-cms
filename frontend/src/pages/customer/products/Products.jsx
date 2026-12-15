@@ -12,12 +12,18 @@ import {
     SlidersHorizontal,
     ArrowUpDown,
     ArrowUpRight,
+    Heart,
 } from "lucide-react";
 
 import Navbar from "../components/Navbar";
 import { getProducts } from "../../../services/productService";
 import { addToCart } from "../../../services/cartService";
 import { useAuth } from "../../../context/AuthContext";
+import {
+    getWishlist,
+    addToWishlist,
+    removeFromWishlist,
+} from "../../../services/wishlistService";
 
 function Products() {
     const [searchParams] = useSearchParams();
@@ -41,6 +47,10 @@ function Products() {
 
     const [addingProductId, setAddingProductId] = useState(null);
     const [cartFeedback, setCartFeedback] = useState(null);
+    
+
+    const [wishlistItems, setWishlistItems] = useState({});
+const [wishlistLoadingId, setWishlistLoadingId] = useState(null);
 
     const API_URL = (
         import.meta.env.VITE_API_BASE_URL ||
@@ -151,6 +161,52 @@ function Products() {
         }
     };
 
+    // Add / Remove product from wishlist
+const handleToggleWishlist = async (product) => {
+    if (!isCustomerAuthenticated) {
+        navigate("/login", {
+            state: {
+                from: location,
+                message: "Please login to manage your wishlist.",
+            },
+        });
+        return;
+    }
+
+    const wishlistId = wishlistItems[product.id];
+
+    try {
+        setWishlistLoadingId(product.id);
+
+        if (wishlistId) {
+            await removeFromWishlist(wishlistId);
+
+            setWishlistItems((prev) => {
+                const updated = { ...prev };
+                delete updated[product.id];
+                return updated;
+            });
+        } else {
+            const response = await addToWishlist(product.id);
+            const newWishlistId = response?.data?.data?.id;
+
+            if (newWishlistId) {
+                setWishlistItems((prev) => ({
+                    ...prev,
+                    [product.id]: newWishlistId,
+                }));
+            }
+        }
+    } catch (error) {
+        console.error(
+            "Wishlist update failed:",
+            error?.response?.data?.message || error.message
+        );
+    } finally {
+        setWishlistLoadingId(null);
+    }
+};
+
     // Fetch products
     useEffect(() => {
         window.scrollTo({
@@ -185,6 +241,57 @@ function Products() {
 
         fetchProducts();
     }, []);
+
+    
+
+// Fetch customer's wishlist and sync whenever wishlist changes
+
+useEffect(() => {
+    let cancelled = false;
+
+    const fetchWishlist = async () => {
+        if (!isCustomerAuthenticated) {
+            setWishlistItems({});
+            return;
+        }
+
+        try {
+            const response = await getWishlist();
+            const wishlist = response?.data?.data || [];
+
+            const wishlistMap = {};
+
+            wishlist.forEach((item) => {
+                wishlistMap[item.product_id] = item.id;
+            });
+
+            if (!cancelled) {
+                setWishlistItems(wishlistMap);
+            }
+        } catch (error) {
+            console.error("Error fetching wishlist:", error);
+        }
+    };
+
+    const handleStorageChange = (event) => {
+        if (event.key === "wishlistUpdated") {
+            fetchWishlist();
+        }
+    };
+
+    fetchWishlist();
+
+    window.addEventListener("wishlistUpdated", fetchWishlist);
+    window.addEventListener("storage", handleStorageChange);
+
+    return () => {
+        cancelled = true;
+        window.removeEventListener("wishlistUpdated", fetchWishlist);
+        window.removeEventListener("storage", handleStorageChange);
+    };
+}, [isCustomerAuthenticated]);
+
+
 
     // Filter products
     const filteredProducts = products.filter((product) => {
@@ -377,50 +484,81 @@ function Products() {
                                     className="group min-w-0"
                                 >
 
-                                    {/* PRODUCT IMAGE */}
-                                    <Link
-                                        to={`/products/${product.id}`}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="relative block aspect-[3/4] overflow-hidden bg-[#eeece6]"
-                                    >
+                                    
+{/* PRODUCT IMAGE */}
+<div className="group relative aspect-[3/4] overflow-hidden bg-[#eeece6]">
 
-                                        {imageUrl ? (
-                                            <img
-                                                src={imageUrl}
-                                                alt={product.name}
-                                                loading="lazy"
-                                                onError={(event) => {
-                                                    event.currentTarget.style.display = "none";
-                                                }}
-                                                className="h-full w-full object-cover transition duration-700 ease-out group-hover:scale-105"
-                                            />
-                                        ) : (
-                                            <div className="flex h-full items-center justify-center text-[10px] tracking-[2px] text-[#99958b]">
-                                                IMAGE UNAVAILABLE
-                                            </div>
-                                        )}
+    <Link
+        to={`/products/${product.id}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="relative block h-full w-full"
+    >
 
-                                        <div className="absolute inset-0 bg-black/0 transition duration-500 group-hover:bg-black/5" />
+        {imageUrl ? (
+            <img
+                src={imageUrl}
+                alt={product.name}
+                loading="lazy"
+                onError={(event) => {
+                    event.currentTarget.style.display = "none";
+                }}
+                className="h-full w-full object-cover transition duration-700 ease-out group-hover:scale-105"
+            />
+        ) : (
+            <div className="flex h-full items-center justify-center text-[10px] tracking-[2px] text-[#99958b]">
+                IMAGE UNAVAILABLE
+            </div>
+        )}
 
-                                        {/* BRAND LABEL */}
-                                        <span className="absolute left-3 top-3 bg-[#f8f7f4]/90 px-3 py-2 text-[8px] tracking-[2px] text-[#806b49]">
-                                            NOVA
-                                        </span>
+        <div className="absolute inset-0 bg-black/0 transition duration-500 group-hover:bg-black/5" />
 
-                                        {/* DISCOUNT */}
-                                        {pricing.discount > 0 && (
-                                            <span className="absolute right-3 top-3 bg-[#c9a96e] px-3 py-2 text-[9px] tracking-wide text-white">
-                                                {pricing.discount}% OFF
-                                            </span>
-                                        )}
+        
 
-                                        {/* PRODUCT LINK ICON */}
-                                        <span className="absolute bottom-3 right-3 flex h-9 w-9 translate-y-2 items-center justify-center bg-[#f8f7f4] text-[#24231f] opacity-0 transition duration-300 group-hover:translate-y-0 group-hover:opacity-100">
-                                            <ArrowUpRight size={16} />
-                                        </span>
+        {/* DISCOUNT */}
+        {pricing.discount > 0 && (
+            <span className="absolute left-3 top-3 bg-[#c9a96e] px-3 py-2 text-[9px] tracking-wide text-white">
+                {pricing.discount}% OFF
+            </span>
+        )}
 
-                                    </Link>
+        {/* PRODUCT LINK ICON */}
+        <span className="absolute bottom-3 right-3 flex h-9 w-9 translate-y-2 items-center justify-center bg-[#f8f7f4] text-[#24231f] opacity-0 transition duration-300 group-hover:translate-y-0 group-hover:opacity-100">
+            <ArrowUpRight size={16} />
+        </span>
+
+    </Link>
+
+    <button
+    type="button"
+    onClick={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        handleToggleWishlist(product);
+    }}
+    disabled={wishlistLoadingId === product.id}
+    aria-label={
+        wishlistItems[product.id]
+            ? "Remove from wishlist"
+            : "Add to wishlist"
+    }
+    className={`absolute right-3 top-0 z-20 flex h-10 w-10 items-center justify-center bg-transparent transition-all duration-300 ${
+        wishlistLoadingId === product.id
+            ? "cursor-not-allowed opacity-50"
+            : "cursor-pointer hover:scale-110"
+    }`}
+>
+    <Heart
+        size={25}
+        fill={wishlistItems[product.id] ? "#dc2626" : "none"}
+        stroke={wishlistItems[product.id] ? "#dc2626" : "#ffffff"}
+        strokeWidth={2.2}
+        className="drop-shadow-[0_1px_3px_rgba(0,0,0,0.45)]"
+    />
+</button>
+
+</div>
+
 
                                     {/* PRODUCT INFORMATION */}
                                     <div className="pt-4">

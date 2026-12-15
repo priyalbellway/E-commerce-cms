@@ -13,6 +13,7 @@ use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use App\Models\CouponUsage;
+use App\Models\Wishlist;
 
 
 #[Fillable(['name', 'email', 'password', 'google_id'])]
@@ -38,6 +39,12 @@ public function cartItems(): HasMany
 public function couponUsages(): HasMany
 {
     return $this->hasMany(CouponUsage::class);
+}
+
+// Customer has many wishlist items
+public function wishlists(): HasMany
+{
+    return $this->hasMany(Wishlist::class);
 }
 
     protected function casts(): array

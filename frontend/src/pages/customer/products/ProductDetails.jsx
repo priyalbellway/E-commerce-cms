@@ -9,11 +9,19 @@ import {
     CheckCircle,
     ChevronLeft,
     ChevronRight,
+     Heart,
 } from "lucide-react";
 
 import Navbar from "../components/Navbar";
 import { getProductById } from "../../../services/productService";
 import { addToCart, getCart } from "../../../services/cartService";
+import { useAuth } from "../../../context/AuthContext";
+
+import {
+    getWishlist,
+    addToWishlist,
+    removeFromWishlist,
+} from "../../../services/wishlistService";
 
 function ProductDetails() {
     const { id } = useParams();
@@ -29,6 +37,14 @@ function ProductDetails() {
     const [cartItems, setCartItems] = useState([]);
     const [cartMessage, setCartMessage] = useState("");
     const [cartError, setCartError] = useState("");
+    const { isAuthenticated, authType } = useAuth();
+
+const isCustomerAuthenticated =
+    isAuthenticated && authType === "customer";
+
+const [wishlistId, setWishlistId] = useState(null);
+const [wishlistLoading, setWishlistLoading] = useState(false);
+const [wishlistError, setWishlistError] = useState("");
 
     const navigate = useNavigate();
 
@@ -63,6 +79,39 @@ function ProductDetails() {
             cancelled = true;
         };
     }, [id]);
+
+    // Fetch customer's wishlist status
+useEffect(() => {
+    let cancelled = false;
+
+    const fetchWishlist = async () => {
+        if (!isCustomerAuthenticated) {
+            setWishlistId(null);
+            return;
+        }
+
+        try {
+            const response = await getWishlist();
+            const wishlist = response?.data?.data || [];
+
+            const wishlistItem = wishlist.find(
+                (item) => Number(item.product_id) === Number(id)
+            );
+
+            if (!cancelled) {
+                setWishlistId(wishlistItem?.id || null);
+            }
+        } catch (error) {
+            console.error("Wishlist fetch error:", error);
+        }
+    };
+
+    fetchWishlist();
+
+    return () => {
+        cancelled = true;
+    };
+}, [id, isCustomerAuthenticated]);
 
     const API_URL = (
         import.meta.env.VITE_API_BASE_URL ||
@@ -103,6 +152,15 @@ function ProductDetails() {
             variant.status === "1"
         );
     };
+
+    // Check whether parent product is active
+const isProductActive = (product) => {
+    return (
+        product?.status === true ||
+        product?.status === 1 ||
+        product?.status === "1"
+    );
+};
 
     // Fetch product details
     useEffect(() => {
@@ -303,9 +361,17 @@ function ProductDetails() {
 
     // Add to cart
     const handleAddToCart = async () => {
-        if (!product || remainingStock <= 0 || quantity > remainingStock) {
-            return;
-        }
+        if (!product) return;
+
+if (!isProductActive(product)) {
+    setCartMessage("");
+    setCartError("This product is currently unavailable.");
+    return;
+}
+
+if (remainingStock <= 0 || quantity > remainingStock) {
+    return;
+}
 
         try {
             setCartLoading(true);
@@ -351,6 +417,59 @@ function ProductDetails() {
         }
     };
 
+    
+      
+    // Add / Remove product from wishlist
+const handleToggleWishlist = async () => {
+    if (!isCustomerAuthenticated) {
+        navigate("/login", {
+            state: {
+                from: location,
+                message: "Please login to manage your wishlist.",
+            },
+        });
+        return;
+    }
+
+    try {
+        setWishlistLoading(true);
+        setWishlistError("");
+
+        if (wishlistId) {
+            // Remove from wishlist
+            await removeFromWishlist(wishlistId);
+            setWishlistId(null);
+        } else {
+            // Add to wishlist
+            const response = await addToWishlist(product.id);
+            const newWishlistId = response?.data?.data?.id;
+
+            if (newWishlistId) {
+                setWishlistId(newWishlistId);
+            }
+        }
+    } catch (error) {
+        console.error("Wishlist Error:", error);
+
+        if (error?.response?.status === 401) {
+            navigate("/login", {
+                state: {
+                    from: location,
+                    message: "Please login to manage your wishlist.",
+                },
+            });
+        } else {
+            setWishlistError(
+                error?.response?.data?.message ||
+                "Unable to update wishlist."
+            );
+        }
+    } finally {
+        setWishlistLoading(false);
+    }
+};
+
+      
     // Quantity controls
     const increaseQuantity = () => {
         setQuantity((previous) =>
@@ -719,29 +838,33 @@ function ProductDetails() {
                             </div>
 
                             {/* STOCK */}
-                            <div className="mt-7 flex items-center gap-2">
+<div className="mt-7 flex items-center gap-2">
 
-                                {remainingStock > 0 ? (
-                                    <>
-                                        <CheckCircle
-                                            size={15}
-                                            className="text-green-600"
-                                        />
+    {!isProductActive(product) ? (
+        <span className="text-[11px] font-medium text-red-500">
+            Currently Unavailable
+        </span>
+    ) : remainingStock > 0 ? (
+        <>
+            <CheckCircle
+                size={15}
+                className="text-green-600"
+            />
 
-                                        <span className="text-[11px] text-[#77746b]">
-                                            In Stock ({remainingStock} available)
-                                        </span>
-                                    </>
-                                ) : (
-                                    <span className="text-[11px] font-medium text-red-500">
-                                        Out of Stock
-                                    </span>
-                                )}
+            <span className="text-[11px] text-[#77746b]">
+                In Stock ({remainingStock} available)
+            </span>
+        </>
+    ) : (
+        <span className="text-[11px] font-medium text-red-500">
+            Out of Stock
+        </span>
+    )}
 
-                            </div>
+</div>
 
                             {/* QUANTITY */}
-                            {remainingStock > 0 && (
+                            {isProductActive(product) && remainingStock > 0 && (
                                 <div className="mt-6">
 
                                     <p className="mb-3 text-[9px] font-semibold tracking-[2px] text-[#99958b]">
@@ -780,20 +903,57 @@ function ProductDetails() {
                             )}
 
                             {/* ADD TO CART */}
-                            <button
-                                type="button"
-                                onClick={handleAddToCart}
-                                disabled={remainingStock <= 0 || cartLoading}
-                                className="mt-7 flex w-full max-w-[400px] items-center justify-center gap-2 bg-[#c9a96e] px-5 py-4 text-[10px] font-semibold tracking-[2px] text-white transition hover:bg-[#24231f] disabled:cursor-not-allowed disabled:opacity-40"
-                            >
-                                <ShoppingBag size={15} />
+<button
+    type="button"
+    onClick={handleAddToCart}
+    disabled={
+        !isProductActive(product) ||
+        remainingStock <= 0 ||
+        cartLoading
+    }
+    className="mt-7 flex w-full max-w-[400px] items-center justify-center gap-2 bg-[#c9a96e] px-5 py-4 text-[10px] font-semibold tracking-[2px] text-white transition hover:bg-[#24231f] disabled:cursor-not-allowed disabled:bg-[#aaa69d] disabled:opacity-70"
+>
+    <ShoppingBag size={15} />
 
-                                {remainingStock <= 0
-                                    ? "OUT OF STOCK"
-                                    : cartLoading
-                                        ? "ADDING..."
-                                        : "ADD TO CART"}
-                            </button>
+    {!isProductActive(product)
+        ? "CURRENTLY UNAVAILABLE"
+        : remainingStock <= 0
+            ? "OUT OF STOCK"
+            : cartLoading
+                ? "ADDING..."
+                : "ADD TO CART"}
+</button>
+
+                            {/* ADD / REMOVE FROM WISHLIST */}
+<button
+    type="button"
+    onClick={handleToggleWishlist}
+    disabled={wishlistLoading || !product}
+    className={`mt-3 flex w-full max-w-[400px] items-center justify-center gap-3 border px-5 py-4 text-[10px] font-semibold tracking-[2px] transition ${
+        wishlistId
+            ? "border-red-500 bg-red-50 text-red-600 hover:bg-red-100"
+            : "border-[#dedad0] bg-transparent text-[#77746b] hover:border-red-500 hover:text-red-600"
+    } disabled:cursor-not-allowed disabled:opacity-50`}
+>
+    <Heart
+        size={17}
+        fill={wishlistId ? "#dc2626" : "none"}
+        stroke={wishlistId ? "#dc2626" : "currentColor"}
+    />
+
+    {wishlistLoading
+        ? "PLEASE WAIT..."
+        : wishlistId
+            ? "REMOVE FROM WISHLIST"
+            : "ADD TO WISHLIST"}
+</button>
+
+{/* WISHLIST ERROR */}
+{wishlistError && (
+    <p className="mt-2 max-w-[400px] text-xs text-red-500">
+        {wishlistError}
+    </p>
+)}
 
                             {/* CART SUCCESS */}
                             {cartMessage && (

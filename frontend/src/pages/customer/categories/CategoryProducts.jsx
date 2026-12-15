@@ -1,11 +1,18 @@
 
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import {
+    Link,
+    useParams,
+    useNavigate,
+    useLocation,
+} from "react-router-dom";
+
 import {
     ArrowLeft,
     ArrowUpRight,
     ShoppingBag,
     Package,
+    Heart,
 } from "lucide-react";
 
 import Navbar from "../components/Navbar";
@@ -13,13 +20,32 @@ import Navbar from "../components/Navbar";
 import { getCategoryById } from "../../../services/categoryService";
 import { getProducts } from "../../../services/productService";
 
+import { useAuth } from "../../../context/AuthContext";
+
+import {
+    getWishlist,
+    addToWishlist,
+    removeFromWishlist,
+} from "../../../services/wishlistService";
+
 function CategoryProducts() {
     const { id } = useParams();
+
+    const navigate = useNavigate();
+    const location = useLocation();
+
+    const { isAuthenticated, authType } = useAuth();
+
+    const isCustomerAuthenticated =
+        isAuthenticated && authType === "customer";
 
     const [category, setCategory] = useState(null);
     const [products, setProducts] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
+
+    const [wishlistItems, setWishlistItems] = useState({});
+    const [wishlistLoadingId, setWishlistLoadingId] = useState(null);
 
     useEffect(() => {
         window.scrollTo({
@@ -61,6 +87,8 @@ function CategoryProducts() {
 
     // Fetch category and category-wise products
     useEffect(() => {
+        let cancelled = false;
+
         const fetchCategoryProducts = async () => {
             try {
                 setLoading(true);
@@ -78,6 +106,8 @@ function CategoryProducts() {
                 const allProducts =
                     productsResponse?.data || productsResponse;
 
+                if (cancelled) return;
+
                 setCategory(categoryData);
 
                 const filteredProducts = Array.isArray(allProducts)
@@ -90,14 +120,148 @@ function CategoryProducts() {
                 setProducts(filteredProducts);
             } catch (err) {
                 console.error("Category Products Error:", err);
-                setError("Unable to load products. Please try again.");
+
+                if (!cancelled) {
+                    setError(
+                        "Unable to load products. Please try again."
+                    );
+                }
             } finally {
-                setLoading(false);
+                if (!cancelled) {
+                    setLoading(false);
+                }
             }
         };
 
         fetchCategoryProducts();
+
+        return () => {
+            cancelled = true;
+        };
     }, [id]);
+
+    // Fetch wishlist and synchronize across tabs
+    useEffect(() => {
+        let cancelled = false;
+
+        const fetchWishlist = async () => {
+            if (!isCustomerAuthenticated) {
+                setWishlistItems({});
+                return;
+            }
+
+            try {
+                const response = await getWishlist();
+                const wishlist = response?.data?.data || [];
+
+                const wishlistMap = {};
+
+                wishlist.forEach((item) => {
+                    wishlistMap[item.product_id] = item.id;
+                });
+
+                if (!cancelled) {
+                    setWishlistItems(wishlistMap);
+                }
+            } catch (error) {
+                console.error("Category Wishlist Error:", error);
+            }
+        };
+
+        const handleStorageChange = (event) => {
+            if (event.key === "wishlistUpdated") {
+                fetchWishlist();
+            }
+        };
+
+        fetchWishlist();
+
+        window.addEventListener(
+            "wishlistUpdated",
+            fetchWishlist
+        );
+
+        window.addEventListener(
+            "storage",
+            handleStorageChange
+        );
+
+        return () => {
+            cancelled = true;
+
+            window.removeEventListener(
+                "wishlistUpdated",
+                fetchWishlist
+            );
+
+            window.removeEventListener(
+                "storage",
+                handleStorageChange
+            );
+        };
+    }, [isCustomerAuthenticated]);
+
+    // Add or remove product from wishlist
+    const handleToggleWishlist = async (product) => {
+        if (!isCustomerAuthenticated) {
+            navigate("/login", {
+                state: {
+                    from: location,
+                    message: "Please login to manage your wishlist.",
+                },
+            });
+
+            return;
+        }
+
+        try {
+            setWishlistLoadingId(product.id);
+
+            const existingWishlistId =
+                wishlistItems[product.id];
+
+            if (existingWishlistId) {
+                await removeFromWishlist(existingWishlistId);
+
+                setWishlistItems((prev) => {
+                    const updated = { ...prev };
+                    delete updated[product.id];
+                    return updated;
+                });
+            } else {
+                const response = await addToWishlist(product.id);
+
+                const newWishlistId =
+                    response?.data?.data?.id;
+
+                if (newWishlistId) {
+                    setWishlistItems((prev) => ({
+                        ...prev,
+                        [product.id]: newWishlistId,
+                    }));
+                }
+            }
+        } catch (error) {
+            console.error("Category Wishlist Error:", error);
+
+            if (error?.response?.status === 401) {
+                navigate("/login", {
+                    state: {
+                        from: location,
+                        message:
+                            "Please login to manage your wishlist.",
+                    },
+                });
+            } else {
+                console.error(
+                    error?.response?.data?.message ||
+                    "Unable to update wishlist."
+                );
+            }
+        } finally {
+            setWishlistLoadingId(null);
+        }
+    };
 
     return (
         <div className="min-h-screen bg-[#f8f7f4] font-sans text-[#24231f]">
@@ -230,46 +394,82 @@ function CategoryProducts() {
                                 product.image
                             );
 
+                            const isWishlisted =
+                                Boolean(wishlistItems[product.id]);
+
                             return (
-                                <Link
+                                <div
                                     key={product.id}
-                                    to={`/products/${product.id}`}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
                                     className="group block min-w-0"
                                 >
                                     {/* PRODUCT IMAGE */}
                                     <div className="relative aspect-[3/4] overflow-hidden bg-[#eeece6]">
 
-                                        {imageUrl ? (
-                                            <img
-                                                src={imageUrl}
-                                                alt={product.name}
-                                                loading="lazy"
-                                                className="h-full w-full object-cover transition duration-700 ease-out group-hover:scale-[1.04]"
-                                            />
-                                        ) : (
-                                            <div className="flex h-full items-center justify-center">
-                                                <ShoppingBag
-                                                    size={35}
-                                                    strokeWidth={1}
-                                                    className="text-[#c9a96e]"
+                                        <Link
+                                            to={`/products/${product.id}`}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="absolute inset-0 z-0 block"
+                                            aria-label={`View ${product.name}`}
+                                        >
+                                            {imageUrl ? (
+                                                <img
+                                                    src={imageUrl}
+                                                    alt={product.name}
+                                                    loading="lazy"
+                                                    className="h-full w-full object-cover transition duration-700 ease-out group-hover:scale-[1.04]"
                                                 />
+                                            ) : (
+                                                <div className="flex h-full items-center justify-center">
+                                                    <ShoppingBag
+                                                        size={35}
+                                                        strokeWidth={1}
+                                                        className="text-[#c9a96e]"
+                                                    />
+                                                </div>
+                                            )}
+
+                                            {/* IMAGE OVERLAY */}
+                                            <div className="absolute inset-0 bg-black/0 transition duration-500 group-hover:bg-black/10" />
+
+                                            {/* VIEW PRODUCT */}
+                                            <div className="absolute bottom-3 left-3 right-3 flex translate-y-3 items-center justify-center gap-2 bg-[#171713]/90 py-3 text-[9px] font-semibold tracking-[0.2em] text-[#d5b982] opacity-0 transition duration-500 group-hover:translate-y-0 group-hover:opacity-100">
+                                                VIEW PRODUCT
+                                                <ArrowUpRight size={13} />
                                             </div>
-                                        )}
+                                        </Link>
 
-                                        {/* IMAGE OVERLAY */}
-                                        <div className="absolute inset-0 bg-black/0 transition duration-500 group-hover:bg-black/10" />
-
-                                        {/* VIEW PRODUCT */}
-                                        <div className="absolute bottom-3 left-3 right-3 flex translate-y-3 items-center justify-center gap-2 bg-[#171713]/90 py-3 text-[9px] font-semibold tracking-[0.2em] text-[#d5b982] opacity-0 transition duration-500 group-hover:translate-y-0 group-hover:opacity-100">
-                                            VIEW PRODUCT
-                                            <ArrowUpRight size={13} />
-                                        </div>
+                                       {/* WISHLIST HEART */}
+<button
+    type="button"
+    onClick={() => handleToggleWishlist(product)}
+    disabled={wishlistLoadingId === product.id}
+    aria-label={
+        isWishlisted
+            ? "Remove from wishlist"
+            : "Add to wishlist"
+    }
+    className={`absolute right-3 top-0 z-20 flex h-9 w-9 items-center justify-center transition duration-300 ${
+        isWishlisted
+            ? "text-red-500"
+            : "text-white drop-shadow-md hover:text-red-500"
+    } disabled:cursor-not-allowed disabled:opacity-60`}
+>
+    <Heart
+        size={24}
+        strokeWidth={2}
+        fill={isWishlisted ? "currentColor" : "none"}
+    />
+</button>
                                     </div>
 
                                     {/* PRODUCT INFORMATION */}
-                                    <div className="pt-4">
+                                    <Link
+                                        to={`/products/${product.id}`}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="block pt-4"
+                                    >
                                         <h3 className="truncate font-serif text-base text-[#24231f] transition group-hover:text-[#a88952] sm:text-lg">
                                             {product.name}
                                         </h3>
@@ -296,8 +496,8 @@ function CategoryProducts() {
                                         </div>
 
                                         <div className="mt-3 h-px w-full bg-[#e7e4dc] transition group-hover:bg-[#c9a96e]" />
-                                    </div>
-                                </Link>
+                                    </Link>
+                                </div>
                             );
                         })}
                     </div>

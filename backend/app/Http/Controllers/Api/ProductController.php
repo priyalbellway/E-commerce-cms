@@ -129,11 +129,10 @@ private function publicProductRelations()
 
 
    
- // Get active products with active images and variants
+ // Get all products (active and inactive) for customer website
 public function index()
 {
     $products = Product::with($this->publicProductRelations())
-        ->where('status', true)
         ->latest()
         ->get();
 
@@ -172,11 +171,11 @@ public function trending()
 
 
     
-// Get single active product with active images and variants
+
+// Get single product (active or inactive) with active images and variants
 public function show($id)
 {
     $product = Product::with($this->publicProductRelations())
-        ->where('status', true)
         ->findOrFail($id);
 
     $this->addImageUrl($product);

@@ -262,37 +262,61 @@ const handleRemoveItem = async (id) => {
                     {cartItems.length === 0 ? (
 
                         /* EMPTY CART */
-                        <div className="mx-auto max-w-xl py-20 text-center">
+                       
+<div className="mx-auto flex min-h-[420px] max-w-xl flex-col items-center justify-center px-4 py-12 text-center">
 
-                            <div className="mx-auto mb-7 flex h-24 w-24 items-center justify-center rounded-full border border-[#e7e4dc] bg-white">
-                                <ShoppingBag
-                                    size={35}
-                                    strokeWidth={1}
-                                    className="text-[#c9a96e]"
-                                />
-                            </div>
+    <div className="mb-6 flex h-20 w-20 items-center justify-center rounded-full border border-[#e7e4dc] bg-white shadow-sm">
+        <ShoppingBag
+            size={30}
+            strokeWidth={1.2}
+            className="text-[#c9a96e]"
+        />
+    </div>
 
-                            <p className="mb-3 text-[9px] font-semibold uppercase tracking-[0.25em] text-[#b3945d]">
-                                YOUR COLLECTION AWAITS
-                            </p>
+    <p className="mb-3 text-[9px] font-semibold uppercase tracking-[0.25em] text-[#b3945d]">
+        YOUR COLLECTION AWAITS
+    </p>
 
-                            <h2 className="font-serif text-2xl text-[#24231f] sm:text-3xl">
-                                Your bag is waiting
-                            </h2>
+    <h2 className="font-serif text-2xl text-[#24231f] sm:text-3xl">
+        Your bag is waiting
+    </h2>
 
-                            <p className="mx-auto mt-4 max-w-sm text-xs leading-6 text-[#858179]">
-                                Discover something special and add your
-                                favourite pieces to your shopping bag.
-                            </p>
+    <p className="mx-auto mt-3 max-w-sm text-xs leading-6 text-[#858179]">
+        Discover something special and add your favourite pieces
+        to your shopping bag.
+    </p>
 
-                            <Link
-                                to="/products"
-                                className="mt-8 inline-flex items-center gap-3 bg-[#24231f] px-8 py-4 text-[10px] font-semibold uppercase tracking-[0.18em] text-white transition hover:bg-[#a88952]"
-                            >
-                                Explore Collection
-                                <ArrowRight size={15} />
-                            </Link>
-                        </div>
+    <Link
+    to="/products"
+    style={{
+        backgroundColor: "#24231f",
+        color: "#ffffff",
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: "12px",
+        minHeight: "50px",
+        padding: "0 32px",
+        position: "relative",
+        zIndex: 10,
+        opacity: 1,
+        visibility: "visible",
+    }}
+    className="mt-7 text-[10px] font-bold uppercase tracking-[0.18em] transition-all duration-300 hover:!bg-[#a88952]"
+>
+    <span style={{ color: "#ffffff", display: "inline-block" }}>
+        Explore Collection
+    </span>
+
+    <ArrowRight
+        size={16}
+        color="#ffffff"
+        strokeWidth={2}
+    />
+</Link>
+
+</div>
+
 
                     ) : (
 

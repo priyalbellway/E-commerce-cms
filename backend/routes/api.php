@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\CartController;
 use App\Http\Controllers\Api\SiteContentController;
 use App\Http\Controllers\Api\BannerController;
 use App\Http\Controllers\Api\CouponController;
+use App\Http\Controllers\Api\WishlistController;
 
 // PUBLIC AUTH ROUTES
 Route::post('/register', [AuthController::class, 'register']);
@@ -57,6 +58,15 @@ Route::get('/cart', [CartController::class, 'getCart']);
 Route::put('/cart/update/{id}', [CartController::class, 'updateCart']);
 Route::delete('/cart/remove/{id}', [CartController::class, 'removeCartItem']);
 Route::delete('/cart/clear',[CartController::class, 'clearCart']);
+
+    // WISHLIST ROUTES
+    Route::get('/customer/wishlist', [WishlistController::class, 'index']);
+
+    Route::post('/customer/wishlist', [WishlistController::class, 'store']);
+
+    Route::delete('/customer/wishlist/{id}', [WishlistController::class, 'destroy']);
+
+    Route::get('/customer/wishlist/count', [WishlistController::class, 'count']);
 
     // Brand Routes
 Route::middleware('permission:manage-brands')->group(function () {

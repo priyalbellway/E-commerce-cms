@@ -8,6 +8,7 @@ import {
     ArrowRight,
     ShoppingBag,
     UserRound,
+    Heart,
 } from "lucide-react";
 
 import { useAuth } from "../../../context/AuthContext";
@@ -15,6 +16,7 @@ import api from "../../../services/api";
 import { getProducts } from "../../../services/productService";
 import { getCategories } from "../../../services/categoryService";
 import { getCart } from "../../../services/cartService";
+import { getWishlistCount } from "../../../services/wishlistService";
 
 function Navbar() {
     const { user, logout, isAuthenticated, authType } = useAuth();
@@ -25,6 +27,7 @@ function Navbar() {
 
     const [profileOpen, setProfileOpen] = useState(false);
     const [cartCount, setCartCount] = useState(0);
+    const [wishlistCount, setWishlistCount] = useState(0);
 
     const [categories, setCategories] = useState([]);
     const [activeCategory, setActiveCategory] = useState(null);
@@ -193,6 +196,51 @@ function Navbar() {
             window.removeEventListener("cartUpdated", fetchCartCount);
         };
     }, [isCustomerAuthenticated]);
+
+
+// WISHLIST COUNT
+useEffect(() => {
+    let isMounted = true;
+
+    const fetchWishlistCount = async () => {
+        if (!isCustomerAuthenticated) {
+            setWishlistCount(0);
+            return;
+        }
+
+        try {
+            const response = await getWishlistCount();
+
+            if (isMounted) {
+                setWishlistCount(Number(response?.data?.count || 0));
+            }
+        } catch (error) {
+            console.error("Navbar wishlist error:", error);
+
+            if (isMounted) {
+                setWishlistCount(0);
+            }
+        }
+    };
+
+    const handleStorageChange = (event) => {
+        if (event.key === "wishlistUpdated") {
+            fetchWishlistCount();
+        }
+    };
+
+    fetchWishlistCount();
+
+    window.addEventListener("wishlistUpdated", fetchWishlistCount);
+    window.addEventListener("storage", handleStorageChange);
+
+    return () => {
+        isMounted = false;
+        window.removeEventListener("wishlistUpdated", fetchWishlistCount);
+        window.removeEventListener("storage", handleStorageChange);
+    };
+}, [isCustomerAuthenticated]);
+
 
     // --------------------------------------------------
     // ACTIVE CATEGORIES
@@ -566,6 +614,27 @@ function Navbar() {
                     {/* VERTICAL DIVIDER */}
 
                     <span className="hidden h-6 w-px bg-[#ded9cf] sm:block" />
+
+                           {/* WISHLIST */}
+<Link
+    to="/wishlist"
+    onClick={() => {
+        closeMegaMenu();
+        setProfileOpen(false);
+        setSuggestionsOpen(false);
+        setMobileSearchOpen(false);
+    }}
+    aria-label={`Wishlist, ${wishlistCount} items`}
+    className="relative flex h-9 w-9 items-center justify-center text-[#39362f] transition duration-300 hover:text-[#a88b5b]"
+>
+    <Heart size={21} strokeWidth={1.5} />
+
+    {wishlistCount > 0 && (
+        <span className="absolute right-0 top-0 flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-[#b99b68] px-1 text-[9px] font-bold text-white">
+            {wishlistCount > 99 ? "99+" : wishlistCount}
+        </span>
+    )}
+</Link>
 
                     {/* SHOPPING BAG */}
 
