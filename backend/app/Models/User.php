@@ -62,6 +62,12 @@ public function addresses(): HasMany
     return $this->hasMany(CustomerAddress::class);
 }
 
+// Customer has many orders
+public function orders
+(): HasMany
+{
+    return $this->hasMany(Order::class);
+}
     protected function casts(): array
     {
         return [

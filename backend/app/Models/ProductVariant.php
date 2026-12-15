@@ -46,5 +46,11 @@ public function cartItems(): HasMany
 {
     return $this->hasMany(CartItem::class, 'product_variant_id');
 }
+
+// Variant has many order items
+public function orderItems(): HasMany
+{
+    return $this->hasMany(OrderItem::class, 'product_variant_id');
+}
 }
 
