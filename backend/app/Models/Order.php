@@ -20,6 +20,8 @@ class Order extends Model
         'subtotal',
         'shipping_charge',
         'discount',
+        'coupon_id',
+        'coupon_code',
         'tax_amount',
         'total_amount',
         'currency',
@@ -93,5 +95,11 @@ class Order extends Model
 public function invoice(): HasOne
 {
     return $this->hasOne(Invoice::class);
+}
+
+// Order belongs to one coupon
+public function coupon(): BelongsTo
+{
+    return $this->belongsTo(Coupon::class);
 }
 }

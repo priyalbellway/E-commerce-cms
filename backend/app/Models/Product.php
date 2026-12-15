@@ -27,6 +27,12 @@ protected $fillable = [
     'is_trending',
 ];
 
+protected $casts = [
+    'status' => 'boolean',
+    'is_trending' => 'boolean',
+    'stock' => 'integer',
+    'price' => 'decimal:2',
+];
 
     public function brand(): BelongsTo
     {

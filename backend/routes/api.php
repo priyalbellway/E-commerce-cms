@@ -14,6 +14,8 @@ use App\Http\Controllers\Api\BannerController;
 use App\Http\Controllers\Api\CouponController;
 use App\Http\Controllers\Api\WishlistController;
 use App\Http\Controllers\Api\CustomerAddressController;
+use App\Http\Controllers\Api\CheckoutController;
+use App\Http\Controllers\Api\OrderController;
 
 // PUBLIC AUTH ROUTES
 Route::post('/register', [AuthController::class, 'register']);
@@ -53,6 +55,18 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/user', [AuthController::class, 'profile']);
     Route::put('/user/profile', [AuthController::class, 'updateProfile']);
     Route::post('/logout', [AuthController::class, 'logout']);
+
+    // CHECKOUT ROUTE
+Route::post('/checkout', [CheckoutController::class, 'checkout']);
+
+// ORDER MANAGEMENT
+Route::post('/orders', [OrderController::class, 'placeOrder']);
+
+// RAZORPAY PAYMENT VERIFICATION
+Route::post('/orders/verify-payment', [
+    OrderController::class,
+    'verifyPayment'
+]);
 
     // CART ROUTES
 Route::post('/cart/add', [CartController::class, 'addToCart']);
