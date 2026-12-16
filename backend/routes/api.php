@@ -63,6 +63,21 @@ Route::post('/checkout', [CheckoutController::class, 'checkout']);
 Route::get('/orders', [OrderController::class, 'myOrders']);
 Route::get('/orders/{id}', [OrderController::class, 'orderDetails']);
 Route::post('/orders', [OrderController::class, 'placeOrder']);
+
+// ADMIN ORDER MANAGEMENT
+Route::middleware('permission:view-orders')->group(function () {
+    Route::get('/admin/orders', [OrderController::class, 'adminIndex']);
+
+    // Get specific order details
+    Route::get('/admin/orders/{id}', [OrderController::class, 'adminShow']);
+});
+
+// ADMIN ORDER STATUS MANAGEMENT
+Route::middleware('permission:manage-orders')->group(function () {
+    Route::patch('/admin/orders/{id}/status', [OrderController::class, 'updateOrderStatus']);
+});
+
+
 // RETRY RAZORPAY PAYMENT
 Route::post(
     '/orders/{id}/retry-payment',

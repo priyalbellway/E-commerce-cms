@@ -1021,6 +1021,271 @@ $payment = Payment::where('order_id', $order->id)
 /**
  * Get authenticated customer's paid orders with product images.
  */
+
+
+/**
+ * Get all customer orders for admin.
+ * Supports search, status, payment, date and amount filters.
+ */
+public function adminIndex(Request $request)
+{
+    $validated = $request->validate([
+        'search' => ['nullable', 'string', 'max:100'],
+        'order_status' => ['nullable', 'string', 'max:50'],
+        'payment_status' => ['nullable', 'string', 'max:50'],
+        'from_date' => ['nullable', 'date'],
+        'to_date' => [
+            'nullable',
+            'date',
+            'after_or_equal:from_date',
+        ],
+        'min_amount' => ['nullable', 'numeric', 'min:0'],
+        'max_amount' => [
+            'nullable',
+            'numeric',
+            'min:0',
+            'gte:min_amount',
+        ],
+        'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
+    ]);
+
+    $query = Order::query()
+        ->with([
+            'user:id,name,email',
+            'orderItems:id,order_id,product_name,quantity,total_price',
+            'payments:id,order_id,payment_gateway,amount,currency,payment_status,paid_at',
+        ]);
+
+    // Search by order number or customer name/email.
+    if (!empty($validated['search'])) {
+        $search = $validated['search'];
+
+        $query->where(function ($q) use ($search) {
+            $q->where('order_number', 'LIKE', "%{$search}%")
+                ->orWhereHas('user', function ($userQuery) use ($search) {
+                    $userQuery->where('name', 'LIKE', "%{$search}%")
+                        ->orWhere('email', 'LIKE', "%{$search}%");
+                });
+        });
+    }
+
+    // Filter by order status.
+    if (!empty($validated['order_status'])) {
+        $query->where(
+            'order_status',
+            $validated['order_status']
+        );
+    }
+
+    // Filter by payment status.
+    if (!empty($validated['payment_status'])) {
+        $query->where(
+            'payment_status',
+            $validated['payment_status']
+        );
+    }
+
+    // Filter by order date.
+    if (!empty($validated['from_date'])) {
+        $query->whereDate(
+            'created_at',
+            '>=',
+            $validated['from_date']
+        );
+    }
+
+    if (!empty($validated['to_date'])) {
+        $query->whereDate(
+            'created_at',
+            '<=',
+            $validated['to_date']
+        );
+    }
+
+    // Filter by total order amount.
+    if (isset($validated['min_amount'])) {
+        $query->where(
+            'total_amount',
+            '>=',
+            $validated['min_amount']
+        );
+    }
+
+    if (isset($validated['max_amount'])) {
+        $query->where(
+            'total_amount',
+            '<=',
+            $validated['max_amount']
+        );
+    }
+
+    $orders = $query
+        ->latest()
+        ->paginate($validated['per_page'] ?? 10)
+        ->withQueryString();
+
+    return response()->json([
+        'status' => true,
+        'message' => 'All orders fetched successfully.',
+        'data' => $orders,
+    ]);
+}
+
+
+/**
+ * Get complete details of a specific order for admin.
+ */
+public function adminShow($id)
+{
+    $order = Order::with([
+        'user:id,name,email',
+
+        'orderItems.product.images' => function ($query) {
+            $query->where('is_active', true)
+                ->orderByDesc('is_primary')
+                ->orderBy('sort_order');
+        },
+
+        'orderItems.variant.images' => function ($query) {
+            $query->where('is_active', true)
+                ->orderByDesc('is_primary')
+                ->orderBy('sort_order');
+        },
+
+        'payments',
+        'statusHistories',
+        'statusHistories.changedBy:id,name',
+        'cancellationReviewedBy:id,name',
+        'coupon',
+        'invoice',
+    ])->findOrFail($id);
+
+    // Attach correct product image to every order item.
+    $order->orderItems->each(function ($item) {
+
+        $product = $item->product;
+
+        // Default: Parent product image.
+        $primaryImage = $product?->images?->first();
+
+        // Prioritize selected variant image.
+        $variantImage = $item->variant?->images?->first();
+
+        if ($variantImage) {
+            $primaryImage = $variantImage;
+        }
+
+        // Generate image URL.
+        $imageUrl = null;
+
+        if ($primaryImage) {
+            $imageUrl = asset('storage/' . $primaryImage->image);
+        } elseif ($product?->image) {
+            $imageUrl = asset('storage/' . $product->image);
+        }
+
+        $item->setAttribute('image_url', $imageUrl);
+    });
+
+    return response()->json([
+        'status' => true,
+        'message' => 'Order details fetched successfully.',
+        'data' => $order,
+    ]);
+}
+
+
+
+/**
+ * Update order status by admin.
+ * Allowed flow:
+ * Confirmed -> Processing -> Shipped -> Delivered
+ */
+public function updateOrderStatus(Request $request, $id)
+{
+    $validated = $request->validate([
+        'order_status' => [
+            'required',
+            'in:processing,shipped,delivered',
+        ],
+        'note' => [
+            'nullable',
+            'string',
+            'max:1000',
+        ],
+    ]);
+
+    return DB::transaction(function () use (
+        $validated,
+        $id,
+        $request
+    ) {
+
+        // Lock order to prevent simultaneous status updates.
+        $order = Order::whereKey($id)
+            ->lockForUpdate()
+            ->firstOrFail();
+
+        $oldStatus = $order->order_status;
+        $newStatus = $validated['order_status'];
+
+        // Only paid orders can enter processing workflow.
+        if ($order->payment_status !== 'paid') {
+            throw ValidationException::withMessages([
+                'order_status' => [
+                    'Only paid orders can be processed.',
+                ],
+            ]);
+        }
+
+        // Define allowed status transitions.
+        $allowedTransitions = [
+            'confirmed' => 'processing',
+            'processing' => 'shipped',
+            'shipped' => 'delivered',
+        ];
+
+        if (
+            !isset($allowedTransitions[$oldStatus]) ||
+            $allowedTransitions[$oldStatus] !== $newStatus
+        ) {
+            throw ValidationException::withMessages([
+                'order_status' => [
+                    "Order cannot be changed from {$oldStatus} to {$newStatus}.",
+                ],
+            ]);
+        }
+
+        // Update order status.
+        $order->update([
+            'order_status' => $newStatus,
+        ]);
+
+        // Save status change history.
+        OrderStatusHistory::create([
+            'order_id' => $order->id,
+            'old_status' => $oldStatus,
+            'new_status' => $newStatus,
+            'changed_by' => $request->user()->id,
+            'note' => $validated['note'] ?? null,
+        ]);
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Order status updated successfully.',
+            'data' => [
+                'order_id' => $order->id,
+                'order_number' => $order->order_number,
+                'old_status' => $oldStatus,
+                'new_status' => $newStatus,
+                'payment_status' => $order->payment_status,
+            ],
+        ]);
+    });
+}
+
+
+
 public function myOrders(Request $request)
 {
     $orders = Order::where('user_id', $request->user()->id)

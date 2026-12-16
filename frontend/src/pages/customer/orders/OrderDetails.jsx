@@ -6,14 +6,51 @@ import {
     Package,
     MapPin,
     CreditCard,
-    CalendarDays,
     Clock,
     ShoppingBag,
     ShieldCheck,
+    CheckCircle2,
+    Truck,
+    ClipboardCheck,
+    Circle,
 } from "lucide-react";
 
 import Navbar from "../components/Navbar";
 import { getOrderDetails } from "../../../services/orderService";
+
+// =================================================
+// ORDER TRACKING CONFIGURATION
+// =================================================
+
+const trackingSteps = [
+    {
+        status: "confirmed",
+        title: "Order Confirmed",
+        description: "Your order has been confirmed successfully.",
+        icon: CheckCircle2,
+    },
+    {
+        status: "processing",
+        title: "Processing",
+        description: "Your order is being prepared.",
+        icon: ClipboardCheck,
+    },
+    {
+        status: "shipped",
+        title: "Shipped",
+        description: "Your order is on its way.",
+        icon: Truck,
+    },
+    {
+        status: "delivered",
+        title: "Delivered",
+        description: "Your order has been delivered successfully.",
+        icon: Package,
+    },
+];
+
+const normalizeStatus = (status) =>
+    String(status || "").toLowerCase().trim();
 
 // =================================================
 // FOOTER
@@ -148,6 +185,10 @@ function OrderDetails() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
 
+    // =================================================
+    // FETCH ORDER DETAILS
+    // =================================================
+
     const fetchOrderDetails = async () => {
         try {
             setLoading(true);
@@ -165,21 +206,27 @@ function OrderDetails() {
                     : err.response?.data?.message ||
                       "Unable to load order details."
             );
+
+            setOrder(null);
         } finally {
             setLoading(false);
         }
     };
 
-   useEffect(() => {
-    // Page open hote hi header se start karo
-    window.scrollTo({
-        top: 0,
-        left: 0,
-        behavior: "instant",
-    });
+    useEffect(() => {
+        window.scrollTo({
+            top: 0,
+            left: 0,
+            behavior: "instant",
+        });
 
-    fetchOrderDetails();
-}, [id]);
+        fetchOrderDetails();
+    }, [id]);
+
+    // =================================================
+    // HELPERS
+    // =================================================
+
     const formatPrice = (amount) =>
         Number(amount || 0).toLocaleString("en-IN", {
             minimumFractionDigits: 2,
@@ -189,7 +236,13 @@ function OrderDetails() {
     const formatDate = (date) => {
         if (!date) return "N/A";
 
-        return new Date(date).toLocaleString("en-IN", {
+        const parsedDate = new Date(date);
+
+        if (Number.isNaN(parsedDate.getTime())) {
+            return "N/A";
+        }
+
+        return parsedDate.toLocaleString("en-IN", {
             day: "2-digit",
             month: "short",
             year: "numeric",
@@ -211,13 +264,39 @@ function OrderDetails() {
         };
 
         return (
-            styles[String(status || "").toLowerCase()] ||
+            styles[normalizeStatus(status)] ||
             "bg-gray-50 text-gray-600 border-gray-200"
         );
     };
 
+    // =================================================
+    // ORDER DATA
+    // =================================================
+
     const orderItems = order?.order_items || [];
-    const firstItem = orderItems[0];
+
+    const statusHistories = [...(order?.status_histories || [])].sort(
+        (a, b) =>
+            new Date(a.created_at).getTime() -
+            new Date(b.created_at).getTime()
+    );
+
+    const currentStatus = normalizeStatus(order?.order_status);
+
+    const currentStepIndex = trackingSteps.findIndex(
+        (step) => step.status === currentStatus
+    );
+
+    const isCancelled = currentStatus === "cancelled";
+    const isFailed = currentStatus === "failed";
+
+    const getStatusHistory = (status) =>
+        [...statusHistories]
+            .reverse()
+            .find(
+                (history) =>
+                    normalizeStatus(history.new_status) === status
+            );
 
     // =================================================
     // LOADING
@@ -282,7 +361,39 @@ function OrderDetails() {
                         </div>
                     ) : (
                         <>
-                            
+
+                            {/* =================================================
+                                ORDER HEADER
+                            ================================================= */}
+
+                            <div className="mb-6 flex flex-col justify-between gap-4 border border-[#e7e4dc] bg-white p-5 sm:flex-row sm:items-center sm:p-6">
+
+                                <div>
+                                    <p className="text-[9px] font-bold uppercase tracking-[0.22em] text-[#a88952]">
+                                        NOVA ORDER DETAILS
+                                    </p>
+
+                                    <h1 className="mt-2 font-serif text-2xl sm:text-3xl">
+                                        Your Order
+                                    </h1>
+
+                                    <p className="mt-2 text-[10px] text-[#858179]">
+                                        Order ID: {order.order_number || order.id}
+                                    </p>
+                                </div>
+
+                                <div className="sm:text-right">
+                                    <p className="text-[9px] font-semibold uppercase tracking-[0.15em] text-[#858179]">
+                                        Order Status
+                                    </p>
+
+                                    <span
+                                        className={`mt-2 inline-flex border px-3 py-1.5 text-[9px] font-bold uppercase tracking-wider ${getStatusStyle(currentStatus)}`}
+                                    >
+                                        {currentStatus.replaceAll("_", " ") || "Pending"}
+                                    </span>
+                                </div>
+                            </div>
 
                             {/* =================================================
                                 MAIN CONTENT GRID
@@ -321,7 +432,10 @@ function OrderDetails() {
                                                                 className="h-full w-full object-cover"
                                                                 onError={(e) => {
                                                                     e.currentTarget.style.display = "none";
-                                                                    e.currentTarget.nextElementSibling.style.display = "flex";
+
+                                                                    if (e.currentTarget.nextElementSibling) {
+                                                                        e.currentTarget.nextElementSibling.style.display = "flex";
+                                                                    }
                                                                 }}
                                                             />
                                                         ) : null}
@@ -374,6 +488,236 @@ function OrderDetails() {
                                                     </div>
                                                 </article>
                                             ))}
+
+                                            {orderItems.length === 0 && (
+                                                <p className="text-xs text-[#858179]">
+                                                    No products found for this order.
+                                                </p>
+                                            )}
+                                        </div>
+                                    </section>
+
+                                    {/* =================================================
+                                        ORDER TRACKING
+                                    ================================================= */}
+
+                                    <section className="border border-[#e7e4dc] bg-white p-5 sm:p-6">
+
+                                        {/* HEADER */}
+                                        <div className="mb-6 flex items-center gap-3 border-b border-[#eeeae2] pb-4">
+                                            <Package
+                                                size={18}
+                                                className="text-[#b3945d]"
+                                            />
+
+                                            <div>
+                                                <h2 className="font-serif text-xl">
+                                                    Order Tracking
+                                                </h2>
+
+                                                <p className="mt-1 text-[10px] text-[#858179]">
+                                                    Follow your order journey with NOVA.
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        {/* CURRENT STATUS */}
+                                        <div className="mb-7 border border-[#eeeae2] bg-[#faf9f6] p-4">
+                                            <p className="text-[9px] font-semibold uppercase tracking-[0.2em] text-[#a88952]">
+                                                Current Order Status
+                                            </p>
+
+                                            <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+                                                <h3 className="font-serif text-xl capitalize text-[#24231f]">
+                                                    {currentStatus.replaceAll("_", " ") || "Pending"}
+                                                </h3>
+
+                                                <span
+                                                    className={`border px-3 py-1 text-[9px] font-bold uppercase tracking-wider ${getStatusStyle(currentStatus)}`}
+                                                >
+                                                    {currentStatus || "pending"}
+                                                </span>
+                                            </div>
+
+                                            <p className="mt-2 text-[11px] leading-5 text-[#858179]">
+                                                {isCancelled
+                                                    ? "This order has been cancelled."
+                                                    : isFailed
+                                                        ? "This order could not be completed."
+                                                        : currentStatus === "pending"
+                                                            ? "Your order is awaiting confirmation."
+                                                            : "Track each stage of your order below."}
+                                            </p>
+                                        </div>
+
+                                        {/* CANCELLED / FAILED */}
+                                        {(isCancelled || isFailed) && (
+                                            <div className="mb-7 flex gap-3 border border-red-200 bg-red-50 p-4">
+                                                <Circle
+                                                    size={19}
+                                                    className="mt-0.5 shrink-0 text-red-600"
+                                                />
+
+                                                <div>
+                                                    <p className="text-xs font-semibold text-red-700">
+                                                        {isCancelled
+                                                            ? "Order Cancelled"
+                                                            : "Order Failed"}
+                                                    </p>
+
+                                                    <p className="mt-1 text-[11px] leading-5 text-red-600">
+                                                        {isCancelled
+                                                            ? order.cancellation_reason ||
+                                                              "This order has been cancelled."
+                                                            : "This order was not completed successfully."}
+                                                    </p>
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {/* TRACKING STEPS */}
+                                        {!isCancelled && !isFailed && (
+                                            <div className="relative">
+
+                                                {trackingSteps.map((step, index) => {
+                                                    const history = getStatusHistory(step.status);
+
+                                                    const isCompleted =
+                                                        currentStepIndex !== -1 &&
+                                                        index <= currentStepIndex;
+
+                                                    const isCurrent =
+                                                        currentStepIndex === index;
+
+                                                    const StepIcon = step.icon;
+
+                                                    return (
+                                                        <div
+                                                            key={step.status}
+                                                            className="relative flex gap-4 pb-8 last:pb-0"
+                                                        >
+
+                                                            {/* CONNECTOR */}
+                                                            {index !== trackingSteps.length - 1 && (
+                                                                <div
+                                                                    className={`absolute left-[15px] top-9 h-full w-[2px] ${
+                                                                        isCompleted &&
+                                                                        index < currentStepIndex
+                                                                            ? "bg-[#c9a96e]"
+                                                                            : "bg-[#e7e4dc]"
+                                                                    }`}
+                                                                />
+                                                            )}
+
+                                                            {/* ICON */}
+                                                            <div
+                                                                className={`relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border ${
+                                                                    isCompleted
+                                                                        ? "border-[#c9a96e] bg-[#c9a96e] text-white"
+                                                                        : "border-[#e7e4dc] bg-white text-[#b5afa3]"
+                                                                }`}
+                                                            >
+                                                                <StepIcon size={15} />
+                                                            </div>
+
+                                                            {/* DETAILS */}
+                                                            <div className="min-w-0 flex-1 pt-0.5">
+
+                                                                <div className="flex flex-wrap items-center gap-2">
+                                                                    <h3
+                                                                        className={`text-xs font-semibold ${
+                                                                            isCompleted
+                                                                                ? "text-[#24231f]"
+                                                                                : "text-[#aaa59b]"
+                                                                        }`}
+                                                                    >
+                                                                        {step.title}
+                                                                    </h3>
+
+                                                                    {isCurrent && (
+                                                                        <span className="border border-[#c9a96e] bg-[#fbf7ef] px-2 py-0.5 text-[8px] font-bold uppercase tracking-wider text-[#a88952]">
+                                                                            Current
+                                                                        </span>
+                                                                    )}
+
+                                                                    {isCompleted && !isCurrent && (
+                                                                        <CheckCircle2
+                                                                            size={13}
+                                                                            className="text-green-600"
+                                                                        />
+                                                                    )}
+                                                                </div>
+
+                                                                <p className="mt-1 text-[10px] leading-5 text-[#858179]">
+                                                                    {step.description}
+                                                                </p>
+
+                                                                {history && (
+                                                                    <>
+                                                                        {history.note && (
+                                                                            <p className="mt-2 text-[10px] leading-5 text-[#a88952]">
+                                                                                {history.note}
+                                                                            </p>
+                                                                        )}
+
+                                                                        <p className="mt-2 flex items-center gap-1.5 text-[9px] text-[#aaa398]">
+                                                                            <Clock size={11} />
+                                                                            {formatDate(history.created_at)}
+                                                                        </p>
+                                                                    </>
+                                                                )}
+
+                                                                {!history && isCompleted && (
+                                                                    <p className="mt-2 text-[9px] text-[#aaa398]">
+                                                                        Status completed
+                                                                    </p>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                    );
+                                                })}
+                                            </div>
+                                        )}
+
+                                        {/* ORDER ACTIVITY HISTORY */}
+                                        <div className="mt-8 border-t border-[#eeeae2] pt-5">
+
+                                            <h3 className="mb-4 text-[10px] font-bold uppercase tracking-[0.18em] text-[#a88952]">
+                                                Order Activity History
+                                            </h3>
+
+                                            {statusHistories.length === 0 ? (
+                                                <p className="text-xs text-[#858179]">
+                                                    No order history available.
+                                                </p>
+                                            ) : (
+                                                <div className="space-y-4">
+                                                    {statusHistories.map((history) => (
+                                                        <div
+                                                            key={history.id}
+                                                            className="flex gap-3"
+                                                        >
+                                                            <div className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[#c9a96e]" />
+
+                                                            <div className="min-w-0 flex-1">
+                                                                <p className="text-xs font-semibold capitalize text-[#24231f]">
+                                                                    {history.new_status?.replaceAll("_", " ")}
+                                                                </p>
+
+                                                                {history.note && (
+                                                                    <p className="mt-1 text-[10px] leading-5 text-[#858179]">
+                                                                        {history.note}
+                                                                    </p>
+                                                                )}
+
+                                                                <p className="mt-1 text-[9px] text-[#aaa398]">
+                                                                    {formatDate(history.created_at)}
+                                                                </p>
+                                                            </div>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            )}
                                         </div>
                                     </section>
 
@@ -491,53 +835,6 @@ function OrderDetails() {
                                             Secure payment information
                                         </div>
                                     </section>
-
-                                    {/* ORDER HISTORY */}
-                                    <section className="border border-[#e7e4dc] bg-white p-5 sm:p-6">
-                                        <div className="mb-5 flex items-center gap-3 border-b border-[#eeeae2] pb-4">
-                                            <Clock
-                                                size={17}
-                                                className="text-[#b3945d]"
-                                            />
-
-                                            <h2 className="font-serif text-xl">
-                                                Order History
-                                            </h2>
-                                        </div>
-
-                                        {(order.status_histories || []).length === 0 ? (
-                                            <p className="text-xs text-[#858179]">
-                                                No order history available.
-                                            </p>
-                                        ) : (
-                                            <div className="space-y-5">
-                                                {order.status_histories.map((history) => (
-                                                    <div
-                                                        key={history.id}
-                                                        className="flex gap-4"
-                                                    >
-                                                        <div className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-[#c9a96e]" />
-
-                                                        <div>
-                                                            <p className="text-xs font-semibold capitalize text-[#24231f]">
-                                                                {history.new_status?.replaceAll("_", " ")}
-                                                            </p>
-
-                                                            {history.note && (
-                                                                <p className="mt-1 text-[11px] text-[#858179]">
-                                                                    {history.note}
-                                                                </p>
-                                                            )}
-
-                                                            <p className="mt-2 text-[10px] text-[#a89f8f]">
-                                                                {formatDate(history.created_at)}
-                                                            </p>
-                                                        </div>
-                                                    </div>
-                                                ))}
-                                            </div>
-                                        )}
-                                    </section>
                                 </div>
 
                                 {/* =================================================
@@ -545,6 +842,7 @@ function OrderDetails() {
                                 ================================================= */}
 
                                 <aside className="border border-[#e7e4dc] bg-white p-5 sm:p-6 lg:sticky lg:top-28">
+
                                     <p className="mb-2 text-[9px] font-semibold uppercase tracking-[0.25em] text-[#b3945d]">
                                         NOVA CHECKOUT
                                     </p>
@@ -554,6 +852,7 @@ function OrderDetails() {
                                     </h2>
 
                                     <div className="space-y-4 border-b border-[#e7e4dc] pb-5 text-xs">
+
                                         <div className="flex justify-between gap-3">
                                             <span className="text-[#858179]">
                                                 Subtotal
