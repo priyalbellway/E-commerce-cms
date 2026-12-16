@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link , useNavigate } from "react-router-dom";
 import {
     ShoppingBag,
     ArrowRight,
@@ -21,6 +21,7 @@ import Navbar from "../components/Navbar";
 import { getCustomerCoupons, applyCoupon } from "../../../services/couponService";
 
 function Cart() {
+    const navigate = useNavigate();
     const [cartItems, setCartItems] = useState([]);
     const [loading, setLoading] = useState(true);
     const [updatingId, setUpdatingId] = useState(null);
@@ -753,12 +754,20 @@ const handleRemoveItem = async (id) => {
 
                                 {/* CHECKOUT */}
                                 <button
-                                    type="button"
-                                    disabled
-                                    className="w-full cursor-not-allowed bg-[#24231f] px-5 py-4 text-[10px] font-semibold uppercase tracking-[0.2em] text-white opacity-50"
-                                >
-                                    Checkout Coming Soon
-                                </button>
+    type="button"
+    onClick={() =>
+        navigate("/checkout", {
+            state: {
+                couponId: appliedCouponId,
+            },
+        })
+    }
+    disabled={applyingCouponId !== null}
+    className="w-full bg-[#24231f] px-5 py-4 text-[10px] font-semibold uppercase tracking-[0.2em] text-white transition duration-300 hover:bg-[#a88952] disabled:cursor-not-allowed disabled:opacity-50"
+>
+    Proceed to Checkout
+    <ArrowRight size={14} className="ml-2 inline-block" />
+</button>
 
                                 <div className="mt-6 flex items-start gap-3 border-t border-[#e7e4dc] pt-5">
                                     <Package

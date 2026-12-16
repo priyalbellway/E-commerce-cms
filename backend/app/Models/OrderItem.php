@@ -3,6 +3,7 @@
 namespace App\Models;
 
 
+
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -10,6 +11,7 @@ class OrderItem extends Model
 {
     protected $fillable = [
         'order_id',
+        'cart_item_id',
         'product_id',
         'product_variant_id',
         'product_name',
@@ -34,6 +36,12 @@ class OrderItem extends Model
     public function order(): BelongsTo
     {
         return $this->belongsTo(Order::class);
+    }
+
+    // Order item belongs to one original cart item
+    public function cartItem(): BelongsTo
+    {
+        return $this->belongsTo(CartItem::class, 'cart_item_id');
     }
 
     // Order item belongs to one product

@@ -593,6 +593,14 @@ useEffect(() => {
                 My Addresses
                 <ArrowRight size={15} />
             </Link>
+            <Link
+    to="/orders"
+    onClick={() => setProfileOpen(false)}
+    className="flex items-center justify-between px-3 py-3 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#554b3b] transition hover:bg-[#f8f6f1] hover:text-[#a88b5b]"
+>
+    My Orders
+    <ArrowRight size={15} />
+</Link>
         </div>
 
         <button

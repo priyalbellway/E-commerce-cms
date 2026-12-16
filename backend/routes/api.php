@@ -60,7 +60,15 @@ Route::middleware('auth:sanctum')->group(function () {
 Route::post('/checkout', [CheckoutController::class, 'checkout']);
 
 // ORDER MANAGEMENT
+Route::get('/orders', [OrderController::class, 'myOrders']);
+Route::get('/orders/{id}', [OrderController::class, 'orderDetails']);
 Route::post('/orders', [OrderController::class, 'placeOrder']);
+// RETRY RAZORPAY PAYMENT
+Route::post(
+    '/orders/{id}/retry-payment',
+    [OrderController::class, 'retryPayment']
+);
+
 
 // RAZORPAY PAYMENT VERIFICATION
 Route::post('/orders/verify-payment', [

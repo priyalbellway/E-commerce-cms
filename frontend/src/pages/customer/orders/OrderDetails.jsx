@@ -1,0 +1,645 @@
+
+import { useEffect, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import {
+    ArrowLeft,
+    Package,
+    MapPin,
+    CreditCard,
+    CalendarDays,
+    Clock,
+    ShoppingBag,
+    ShieldCheck,
+} from "lucide-react";
+
+import Navbar from "../components/Navbar";
+import { getOrderDetails } from "../../../services/orderService";
+
+// =================================================
+// FOOTER
+// =================================================
+
+function NovaFooter() {
+    return (
+        <footer className="bg-[#171713] text-white">
+            <div className="mx-auto max-w-[1440px] px-5 pb-7 pt-12 sm:px-10 sm:pt-14 lg:px-16 xl:px-20">
+                <div className="grid gap-9 border-b border-white/10 pb-10 sm:grid-cols-2 lg:grid-cols-4">
+
+                    {/* BRAND */}
+                    <div>
+                        <Link
+                            to="/"
+                            className="font-serif text-4xl tracking-[0.15em]"
+                        >
+                            NOVA<span className="text-[#d5b982]">.</span>
+                        </Link>
+
+                        <p className="mt-4 max-w-xs text-xs leading-7 text-white/55">
+                            Discover more. Experience better.
+                            Your destination for thoughtfully selected
+                            collections and everyday elegance.
+                        </p>
+                    </div>
+
+                    {/* EXPLORE */}
+                    <div>
+                        <h3 className="mb-5 text-[10px] font-bold uppercase tracking-[0.25em] text-[#d5b982]">
+                            Explore
+                        </h3>
+
+                        <div className="flex flex-col gap-3 text-xs text-white/65">
+                            <Link to="/" className="transition hover:text-[#d5b982]">
+                                Home
+                            </Link>
+
+                            <Link to="/products" className="transition hover:text-[#d5b982]">
+                                Products
+                            </Link>
+
+                            <Link to="/categories" className="transition hover:text-[#d5b982]">
+                                Categories
+                            </Link>
+                        </div>
+                    </div>
+
+                    {/* DISCOVER */}
+                    <div>
+                        <h3 className="mb-5 text-[10px] font-bold uppercase tracking-[0.25em] text-[#d5b982]">
+                            Discover
+                        </h3>
+
+                        <div className="flex flex-col gap-3 text-xs text-white/65">
+                            <Link to="/products" className="transition hover:text-[#d5b982]">
+                                Trending Now
+                            </Link>
+
+                            <Link to="/categories" className="transition hover:text-[#d5b982]">
+                                Shop by Category
+                            </Link>
+
+                            <Link to="/products" className="transition hover:text-[#d5b982]">
+                                Explore Collection
+                            </Link>
+                        </div>
+                    </div>
+
+                    {/* CONTACT */}
+                    <div>
+                        <h3 className="mb-5 text-[10px] font-bold uppercase tracking-[0.25em] text-[#d5b982]">
+                            Get in Touch
+                        </h3>
+
+                        <div className="flex flex-col gap-3 text-xs text-white/65">
+                            <a
+                                href="mailto:support@nova.com"
+                                className="transition hover:text-[#d5b982]"
+                            >
+                                support@nova.com
+                            </a>
+
+                            <a
+                                href="https://www.instagram.com/"
+                                target="_blank"
+                                rel="noreferrer"
+                                className="transition hover:text-[#d5b982]"
+                            >
+                                Instagram ↗
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+                {/* FOOTER BOTTOM */}
+                <div className="flex flex-col items-center justify-between gap-4 pt-6 text-center sm:flex-row sm:text-left">
+                    <p className="text-[10px] text-white/45">
+                        © 2026 NOVA. All rights reserved.
+                    </p>
+
+                    <p className="text-[9px] uppercase tracking-[0.2em] text-white/40">
+                        Made for a better experience.
+                    </p>
+
+                    <button
+                        type="button"
+                        onClick={() =>
+                            window.scrollTo({
+                                top: 0,
+                                behavior: "smooth",
+                            })
+                        }
+                        className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#d5b982] transition hover:text-white"
+                    >
+                        Back to Top ↑
+                    </button>
+                </div>
+            </div>
+        </footer>
+    );
+}
+
+// =================================================
+// MAIN COMPONENT
+// =================================================
+
+function OrderDetails() {
+    const { id } = useParams();
+
+    const [order, setOrder] = useState(null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+
+    const fetchOrderDetails = async () => {
+        try {
+            setLoading(true);
+            setError("");
+
+            const response = await getOrderDetails(id);
+
+            setOrder(response.data);
+        } catch (err) {
+            console.error("Order details error:", err);
+
+            setError(
+                err.response?.status === 404
+                    ? "Order not found."
+                    : err.response?.data?.message ||
+                      "Unable to load order details."
+            );
+        } finally {
+            setLoading(false);
+        }
+    };
+
+   useEffect(() => {
+    // Page open hote hi header se start karo
+    window.scrollTo({
+        top: 0,
+        left: 0,
+        behavior: "instant",
+    });
+
+    fetchOrderDetails();
+}, [id]);
+    const formatPrice = (amount) =>
+        Number(amount || 0).toLocaleString("en-IN", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+        });
+
+    const formatDate = (date) => {
+        if (!date) return "N/A";
+
+        return new Date(date).toLocaleString("en-IN", {
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+            hour: "2-digit",
+            minute: "2-digit",
+        });
+    };
+
+    const getStatusStyle = (status) => {
+        const styles = {
+            pending: "bg-amber-50 text-amber-700 border-amber-200",
+            confirmed: "bg-blue-50 text-blue-700 border-blue-200",
+            processing: "bg-indigo-50 text-indigo-700 border-indigo-200",
+            shipped: "bg-purple-50 text-purple-700 border-purple-200",
+            delivered: "bg-green-50 text-green-700 border-green-200",
+            cancelled: "bg-red-50 text-red-700 border-red-200",
+            failed: "bg-red-50 text-red-700 border-red-200",
+            paid: "bg-green-50 text-green-700 border-green-200",
+        };
+
+        return (
+            styles[String(status || "").toLowerCase()] ||
+            "bg-gray-50 text-gray-600 border-gray-200"
+        );
+    };
+
+    const orderItems = order?.order_items || [];
+    const firstItem = orderItems[0];
+
+    // =================================================
+    // LOADING
+    // =================================================
+
+    if (loading) {
+        return (
+            <>
+                <Navbar />
+
+                <div className="flex min-h-[65vh] flex-col items-center justify-center bg-[#f8f7f4] px-5 pt-28 text-center">
+                    <div className="h-9 w-9 animate-spin rounded-full border-2 border-[#e7e4dc] border-t-[#c9a96e]" />
+
+                    <p className="mt-5 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#a88952]">
+                        Loading order details...
+                    </p>
+                </div>
+
+                <NovaFooter />
+            </>
+        );
+    }
+
+    // =================================================
+    // MAIN RETURN
+    // =================================================
+
+    return (
+        <>
+            <Navbar />
+
+            <main className="min-h-screen bg-[#f8f7f4] px-4 pb-16 pt-28 text-[#24231f] sm:px-8 sm:pt-32 lg:px-12">
+                <div className="mx-auto max-w-[1120px]">
+
+                    {/* BACK LINK */}
+                    <Link
+                        to="/my-orders"
+                        className="mb-6 inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.15em] text-[#858179] transition hover:text-[#a88952]"
+                    >
+                        <ArrowLeft size={15} />
+                        Back to My Orders
+                    </Link>
+
+                    {/* ERROR */}
+                    {error || !order ? (
+                        <div className="border border-[#e7e4dc] bg-white px-6 py-16 text-center">
+                            <Package
+                                size={35}
+                                className="mx-auto text-[#c9a96e]"
+                            />
+
+                            <h2 className="mt-5 font-serif text-2xl">
+                                {error || "Order not found"}
+                            </h2>
+
+                            <Link
+                                to="/my-orders"
+                                className="mt-6 inline-flex bg-[#24231f] px-7 py-3 text-[10px] font-semibold uppercase tracking-wider text-white transition hover:bg-[#a88952]"
+                            >
+                                View My Orders
+                            </Link>
+                        </div>
+                    ) : (
+                        <>
+                            
+
+                            {/* =================================================
+                                MAIN CONTENT GRID
+                            ================================================= */}
+
+                            <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_310px]">
+
+                                {/* LEFT CONTENT */}
+                                <div className="space-y-5">
+
+                                    {/* ORDERED PRODUCTS */}
+                                    <section className="border border-[#e7e4dc] bg-white p-5 sm:p-6">
+                                        <div className="mb-5 flex items-center gap-3 border-b border-[#eeeae2] pb-4">
+                                            <ShoppingBag
+                                                size={17}
+                                                className="text-[#b3945d]"
+                                            />
+
+                                            <h2 className="font-serif text-xl">
+                                                Ordered Products
+                                            </h2>
+                                        </div>
+
+                                        <div className="space-y-5">
+                                            {orderItems.map((item) => (
+                                                <article
+                                                    key={item.id}
+                                                    className="flex gap-4 border-b border-[#eeeae2] pb-5 last:border-0 last:pb-0"
+                                                >
+                                                    {/* ITEM IMAGE */}
+                                                    <div className="h-24 w-20 shrink-0 overflow-hidden bg-[#f3f1ec] sm:h-28 sm:w-24">
+                                                        {item.image_url ? (
+                                                            <img
+                                                                src={item.image_url}
+                                                                alt={item.product_name || "Product"}
+                                                                className="h-full w-full object-cover"
+                                                                onError={(e) => {
+                                                                    e.currentTarget.style.display = "none";
+                                                                    e.currentTarget.nextElementSibling.style.display = "flex";
+                                                                }}
+                                                            />
+                                                        ) : null}
+
+                                                        <div
+                                                            className="h-full w-full items-center justify-center"
+                                                            style={{
+                                                                display: item.image_url ? "none" : "flex",
+                                                            }}
+                                                        >
+                                                            <Package
+                                                                size={27}
+                                                                className="text-[#c9a96e]"
+                                                            />
+                                                        </div>
+                                                    </div>
+
+                                                    {/* ITEM DETAILS */}
+                                                    <div className="flex min-w-0 flex-1 flex-col justify-center">
+                                                        <h3 className="font-serif text-base text-[#24231f]">
+                                                            {item.product_name}
+                                                        </h3>
+
+                                                        {item.variant_details?.color && (
+                                                            <p className="mt-2 text-[10px] text-[#858179]">
+                                                                Color: {item.variant_details.color}
+                                                            </p>
+                                                        )}
+
+                                                        {item.variant_details?.design && (
+                                                            <p className="mt-1 text-[10px] text-[#858179]">
+                                                                Design: {item.variant_details.design}
+                                                            </p>
+                                                        )}
+
+                                                        <p className="mt-2 text-[10px] text-[#858179]">
+                                                            Quantity: {item.quantity}
+                                                        </p>
+                                                    </div>
+
+                                                    {/* PRICE */}
+                                                    <div className="flex shrink-0 flex-col justify-center text-right">
+                                                        <p className="text-[10px] text-[#858179]">
+                                                            ₹{formatPrice(item.unit_price)} each
+                                                        </p>
+
+                                                        <p className="mt-2 text-sm font-semibold text-[#a88952]">
+                                                            ₹{formatPrice(item.total_price)}
+                                                        </p>
+                                                    </div>
+                                                </article>
+                                            ))}
+                                        </div>
+                                    </section>
+
+                                    {/* DELIVERY ADDRESS */}
+                                    <section className="border border-[#e7e4dc] bg-white p-5 sm:p-6">
+                                        <div className="mb-5 flex items-center gap-3 border-b border-[#eeeae2] pb-4">
+                                            <MapPin
+                                                size={17}
+                                                className="text-[#b3945d]"
+                                            />
+
+                                            <h2 className="font-serif text-xl">
+                                                Delivery Address
+                                            </h2>
+                                        </div>
+
+                                        <div className="space-y-2 text-xs leading-6 text-[#77746d]">
+                                            <p className="font-semibold text-[#24231f]">
+                                                {order.address_snapshot?.full_name}
+                                            </p>
+
+                                            <p>
+                                                {order.address_snapshot?.phone}
+                                            </p>
+
+                                            <p>
+                                                {order.address_snapshot?.address_line_1}
+                                                {order.address_snapshot?.address_line_2
+                                                    ? `, ${order.address_snapshot.address_line_2}`
+                                                    : ""}
+                                            </p>
+
+                                            <p>
+                                                {[
+                                                    order.address_snapshot?.city,
+                                                    order.address_snapshot?.state,
+                                                    order.address_snapshot?.postal_code,
+                                                ].filter(Boolean).join(", ")}
+                                            </p>
+
+                                            <p>
+                                                {order.address_snapshot?.country}
+                                            </p>
+                                        </div>
+                                    </section>
+
+                                    {/* PAYMENT INFORMATION */}
+                                    <section className="border border-[#e7e4dc] bg-white p-5 sm:p-6">
+                                        <div className="mb-5 flex items-center gap-3 border-b border-[#eeeae2] pb-4">
+                                            <CreditCard
+                                                size={17}
+                                                className="text-[#b3945d]"
+                                            />
+
+                                            <h2 className="font-serif text-xl">
+                                                Payment Information
+                                            </h2>
+                                        </div>
+
+                                        <div className="space-y-3 text-xs">
+                                            <div className="flex justify-between gap-3">
+                                                <span className="text-[#858179]">
+                                                    Payment Method
+                                                </span>
+
+                                                <span className="capitalize text-[#24231f]">
+                                                    {order.payment_method || "N/A"}
+                                                </span>
+                                            </div>
+
+                                            <div className="flex justify-between gap-3">
+                                                <span className="text-[#858179]">
+                                                    Currency
+                                                </span>
+
+                                                <span>{order.currency}</span>
+                                            </div>
+
+                                            {(order.payments || []).map((payment) => (
+                                                <div
+                                                    key={payment.id}
+                                                    className="border-t border-[#eeeae2] pt-3"
+                                                >
+                                                    <div className="flex justify-between gap-3">
+                                                        <span className="text-[#858179]">
+                                                            Gateway
+                                                        </span>
+
+                                                        <span className="capitalize">
+                                                            {payment.payment_gateway}
+                                                        </span>
+                                                    </div>
+
+                                                    <div className="mt-3 flex justify-between gap-3">
+                                                        <span className="text-[#858179]">
+                                                            Payment Status
+                                                        </span>
+
+                                                        <span className="capitalize">
+                                                            {payment.payment_status}
+                                                        </span>
+                                                    </div>
+
+                                                    {payment.paid_at && (
+                                                        <p className="mt-3 text-[10px] text-[#858179]">
+                                                            Paid on: {formatDate(payment.paid_at)}
+                                                        </p>
+                                                    )}
+                                                </div>
+                                            ))}
+                                        </div>
+
+                                        <div className="mt-5 flex items-center gap-2 border-t border-[#eeeae2] pt-4 text-[10px] text-green-700">
+                                            <ShieldCheck size={15} />
+                                            Secure payment information
+                                        </div>
+                                    </section>
+
+                                    {/* ORDER HISTORY */}
+                                    <section className="border border-[#e7e4dc] bg-white p-5 sm:p-6">
+                                        <div className="mb-5 flex items-center gap-3 border-b border-[#eeeae2] pb-4">
+                                            <Clock
+                                                size={17}
+                                                className="text-[#b3945d]"
+                                            />
+
+                                            <h2 className="font-serif text-xl">
+                                                Order History
+                                            </h2>
+                                        </div>
+
+                                        {(order.status_histories || []).length === 0 ? (
+                                            <p className="text-xs text-[#858179]">
+                                                No order history available.
+                                            </p>
+                                        ) : (
+                                            <div className="space-y-5">
+                                                {order.status_histories.map((history) => (
+                                                    <div
+                                                        key={history.id}
+                                                        className="flex gap-4"
+                                                    >
+                                                        <div className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-[#c9a96e]" />
+
+                                                        <div>
+                                                            <p className="text-xs font-semibold capitalize text-[#24231f]">
+                                                                {history.new_status?.replaceAll("_", " ")}
+                                                            </p>
+
+                                                            {history.note && (
+                                                                <p className="mt-1 text-[11px] text-[#858179]">
+                                                                    {history.note}
+                                                                </p>
+                                                            )}
+
+                                                            <p className="mt-2 text-[10px] text-[#a89f8f]">
+                                                                {formatDate(history.created_at)}
+                                                            </p>
+                                                        </div>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </section>
+                                </div>
+
+                                {/* =================================================
+                                    RIGHT: ORDER SUMMARY
+                                ================================================= */}
+
+                                <aside className="border border-[#e7e4dc] bg-white p-5 sm:p-6 lg:sticky lg:top-28">
+                                    <p className="mb-2 text-[9px] font-semibold uppercase tracking-[0.25em] text-[#b3945d]">
+                                        NOVA CHECKOUT
+                                    </p>
+
+                                    <h2 className="mb-6 font-serif text-2xl">
+                                        Order Summary
+                                    </h2>
+
+                                    <div className="space-y-4 border-b border-[#e7e4dc] pb-5 text-xs">
+                                        <div className="flex justify-between gap-3">
+                                            <span className="text-[#858179]">
+                                                Subtotal
+                                            </span>
+
+                                            <span>
+                                                ₹{formatPrice(order.subtotal)}
+                                            </span>
+                                        </div>
+
+                                        <div className="flex justify-between gap-3">
+                                            <span className="text-[#858179]">
+                                                Shipping
+                                            </span>
+
+                                            <span>
+                                                ₹{formatPrice(order.shipping_charge)}
+                                            </span>
+                                        </div>
+
+                                        {Number(order.discount) > 0 && (
+                                            <div className="flex justify-between gap-3 text-green-700">
+                                                <span>Discount</span>
+
+                                                <span>
+                                                    - ₹{formatPrice(order.discount)}
+                                                </span>
+                                            </div>
+                                        )}
+
+                                        {Number(order.tax_amount) > 0 && (
+                                            <div className="flex justify-between gap-3">
+                                                <span className="text-[#858179]">
+                                                    Tax
+                                                </span>
+
+                                                <span>
+                                                    ₹{formatPrice(order.tax_amount)}
+                                                </span>
+                                            </div>
+                                        )}
+
+                                        {order.coupon_code && (
+                                            <p className="text-[10px] text-[#a88952]">
+                                                Coupon: {order.coupon_code}
+                                            </p>
+                                        )}
+                                    </div>
+
+                                    <div className="flex justify-between gap-3 py-5">
+                                        <span className="text-xs font-semibold uppercase tracking-wider">
+                                            Grand Total
+                                        </span>
+
+                                        <span className="text-lg font-semibold tabular-nums text-[#a88952]">
+                                            ₹{formatPrice(order.total_amount)}
+                                        </span>
+                                    </div>
+
+                                    <Link
+                                        to="/my-orders"
+                                        className="group flex w-full items-center justify-center gap-3 border border-[#c9a96e] bg-[#c9a96e] px-4 py-3.5 text-[10px] font-bold uppercase tracking-[0.15em] text-[#101113] transition-all duration-300 hover:bg-[#b8955b]"
+                                    >
+                                        <ArrowLeft
+                                            size={15}
+                                            className="transition-transform duration-300 group-hover:-translate-x-1"
+                                        />
+
+                                        Back to My Orders
+                                    </Link>
+
+                                    <div className="mt-5 flex items-center justify-center gap-2 text-[9px] uppercase tracking-wider text-[#99948a]">
+                                        <ShieldCheck size={13} />
+                                        NOVA Secure Checkout
+                                    </div>
+                                </aside>
+                            </div>
+                        </>
+                    )}
+                </div>
+            </main>
+
+            {/* NOVA FOOTER */}
+            <NovaFooter />
+        </>
+    );
+}
+
+export default OrderDetails;

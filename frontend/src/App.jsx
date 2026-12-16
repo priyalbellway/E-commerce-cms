@@ -11,6 +11,7 @@ import CustomerProducts from "./pages/customer/products/Products";
 import ProductDetails from "./pages/customer/products/ProductDetails";
 import CustomerCategories from "./pages/customer/categories/Categories";
 import CategoryProducts from "./pages/customer/categories/CategoryProducts";
+import Checkout from "./pages/customer/checkout/Checkout";
 
 
 // Customer Authentication
@@ -23,6 +24,9 @@ import Cart from "./pages/customer/cart/Cart";
 import Wishlist from "./pages/customer/wishlist/Wishlist";
 import Profile from "./pages/auth/customer/profile/Profile";
 import Addresses from "./pages/auth/customer/profile/Addresses";
+import MyOrders from "./pages/customer/orders/MyOrders";
+import OrderDetails from "./pages/customer/orders/OrderDetails";
+
 
 // Admin Authentication
 import AdminLogin from "./pages/auth/admin/AdminLogin";
@@ -84,12 +88,16 @@ function App() {
             <Route path="/admin/login" element={<AdminLogin />} />
             <Route path="/auth/google/callback" element={<GoogleCallback />} />
             <Route path="/cart" element={<Cart />} />
+            <Route path="/checkout" element={<Checkout />} />
             <Route path="/wishlist" element={<Wishlist />} />
 
                    {/* customer profile and address */}
 
             <Route path="/profile" element={<Profile />} />
             <Route path="/addresses" element={<Addresses />} />
+            <Route path="/orders" element={<MyOrders />} />
+            <Route path="/orders/:id" element={<OrderDetails />} />
+
             {/* Admin Protected Routes */}
             <Route element={<AdminRoute allowedRoles={["Admin"]} />}>
                 <Route path="/admin" element={<AdminLayout />}>
