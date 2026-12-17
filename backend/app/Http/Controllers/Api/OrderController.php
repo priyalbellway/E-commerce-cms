@@ -958,11 +958,14 @@ $payment = Payment::where('order_id', $order->id)
             $newStatus = $inventoryAvailable
                 ? 'confirmed'
                 : $oldStatus;
-
+                
             $order->update([
-                'payment_status' => 'paid',
-                'order_status' => $newStatus,
-            ]);
+    'payment_status' => 'paid',
+    'order_status' => $newStatus,
+    'stock_deducted' => $inventoryAvailable,
+    'stock_restored' => false,
+]);
+
 
             // Save history when order status changes.
             if ($inventoryAvailable && $oldStatus !== 'confirmed') {
@@ -1378,14 +1381,15 @@ public function orderDetails(Request $request, $id)
             $query->where('payment_status', 'paid');
         })
         ->with([
-            'orderItems.product.images' => function ($query) {
-                $query->where('is_active', true)
-                    ->orderByDesc('is_primary')
-                    ->orderBy('sort_order');
-            },
-            'payments:id,order_id,payment_gateway,amount,currency,payment_status,payment_method,paid_at,created_at',
-            'statusHistories',
-        ])
+    'orderItems.product.images' => function ($query) {
+        $query->where('is_active', true)
+            ->orderByDesc('is_primary')
+            ->orderBy('sort_order');
+    },
+    'payments:id,order_id,payment_gateway,amount,currency,payment_status,payment_method,paid_at,created_at',
+    'statusHistories',
+    'refunds:id,payment_id,gateway_refund_id,amount,currency,status,processed_at,created_at',
+])
         ->firstOrFail();
 
     // Attach correct image URL to every order item.
@@ -1435,6 +1439,21 @@ public function orderDetails(Request $request, $id)
         $item->setAttribute('image_url', $imageUrl);
     });
 
+    // Expose only customer-safe refund information.
+$order->setAttribute(
+    'refunds',
+    $order->refunds->map(function ($refund) {
+        return [
+            'id' => $refund->id,
+            'amount' => $refund->amount,
+            'currency' => $refund->currency,
+            'status' => $refund->status,
+            'processed_at' => $refund->processed_at,
+            'created_at' => $refund->created_at,
+        ];
+    })->values()
+);
+
     return response()->json([
         'status' => true,
         'message' => 'Order details fetched successfully.',
@@ -1442,6 +1461,317 @@ public function orderDetails(Request $request, $id)
     ]);
 }
 
+
+
+/**
+ * Submit a cancellation request for the authenticated customer's order.
+ */
+public function requestCancellation(Request $request, $id)
+{
+    $validated = $request->validate([
+        'reason' => [
+            'required',
+            'string',
+            'max:1000',
+        ],
+    ]);
+
+    $user = $request->user();
+
+    return DB::transaction(function () use (
+        $validated,
+        $id,
+        $user
+    ) {
+        // Find and lock only the authenticated customer's order.
+        $order = Order::whereKey($id)
+            ->where('user_id', $user->id)
+            ->lockForUpdate()
+            ->firstOrFail();
+
+        // Only successfully paid orders can request cancellation.
+        if (
+            $order->payment_status !== 'paid' ||
+            !$order->payments()
+                ->where('payment_status', 'paid')
+                ->exists()
+        ) {
+            throw ValidationException::withMessages([
+                'order' => [
+                    'Only successfully paid orders can be cancelled.',
+                ],
+            ]);
+        }
+
+        // Cancellation is allowed before shipment.
+        $allowedStatuses = [
+            'pending',
+            'confirmed',
+            'processing',
+        ];
+
+        if (!in_array($order->order_status, $allowedStatuses, true)) {
+            throw ValidationException::withMessages([
+                'order' => [
+                    'This order is not eligible for cancellation.',
+                ],
+            ]);
+        }
+
+        // Prevent duplicate pending cancellation requests.
+        if ($order->cancellation_status === 'requested') {
+            throw ValidationException::withMessages([
+                'cancellation' => [
+                    'A cancellation request has already been submitted for this order.',
+                ],
+            ]);
+        }
+
+        // Save the cancellation request.
+        $order->update([
+            'cancellation_reason' => $validated['reason'],
+            'cancellation_status' => 'requested',
+            'cancellation_requested_at' => now(),
+
+            // Clear any previous review information.
+            'cancellation_reviewed_by' => null,
+            'cancellation_reviewed_at' => null,
+            'cancellation_admin_note' => null,
+        ]);
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Your cancellation request has been submitted successfully.',
+            'data' => [
+                'order_id' => $order->id,
+                'order_number' => $order->order_number,
+                'order_status' => $order->order_status,
+                'cancellation_status' => $order->cancellation_status,
+                'cancellation_reason' => $order->cancellation_reason,
+                'cancellation_requested_at' => $order->cancellation_requested_at,
+            ],
+        ]);
+    });
+}
+
+
+/**
+ * Approve a customer's cancellation request.
+ * Restore stock and reverse coupon usage when applicable.
+ */
+public function approveCancellation(Request $request, $id)
+{
+    $validated = $request->validate([
+        'note' => ['nullable', 'string', 'max:1000'],
+    ]);
+
+    return DB::transaction(function () use ($request, $id, $validated) {
+
+        $order = Order::whereKey($id)
+            ->lockForUpdate()
+            ->firstOrFail();
+
+        // Only requested cancellations can be approved.
+        if ($order->cancellation_status !== 'requested') {
+            throw ValidationException::withMessages([
+                'cancellation' => [
+                    'This order does not have a pending cancellation request.',
+                ],
+            ]);
+        }
+
+        // Order must still be eligible for cancellation.
+        if (!in_array($order->order_status, [
+            'pending',
+            'confirmed',
+            'processing',
+        ], true)) {
+            throw ValidationException::withMessages([
+                'order' => [
+                    'This order is no longer eligible for cancellation.',
+                ],
+            ]);
+        }
+
+        // Verify successful payment.
+        if (
+            $order->payment_status !== 'paid' ||
+            !$order->payments()
+                ->where('payment_status', 'paid')
+                ->exists()
+        ) {
+            throw ValidationException::withMessages([
+                'payment' => [
+                    'A successfully paid order is required for cancellation approval.',
+                ],
+            ]);
+        }
+
+        $oldStatus = $order->order_status;
+        $stockRestorationComplete = true;
+
+        // Restore stock only if it was previously deducted.
+        if ($order->stock_deducted && !$order->stock_restored) {
+
+            $orderItems = OrderItem::where('order_id', $order->id)
+                ->lockForUpdate()
+                ->get();
+
+            foreach ($orderItems as $item) {
+
+                if ($item->product_variant_id !== null) {
+
+                    $variant = ProductVariant::whereKey(
+                        $item->product_variant_id
+                    )
+                        ->where('product_id', $item->product_id)
+                        ->lockForUpdate()
+                        ->first();
+
+                    if (!$variant) {
+                        $stockRestorationComplete = false;
+
+                        Log::warning(
+                            'Unable to restore stock for missing order variant.',
+                            [
+                                'order_id' => $order->id,
+                                'order_item_id' => $item->id,
+                                'variant_id' => $item->product_variant_id,
+                            ]
+                        );
+
+                        continue;
+                    }
+
+                    $variant->increment('stock', $item->quantity);
+
+                } else {
+
+                    $product = Product::whereKey($item->product_id)
+                        ->lockForUpdate()
+                        ->first();
+
+                    if (!$product) {
+                        $stockRestorationComplete = false;
+
+                        Log::warning(
+                            'Unable to restore stock for missing order product.',
+                            [
+                                'order_id' => $order->id,
+                                'order_item_id' => $item->id,
+                                'product_id' => $item->product_id,
+                            ]
+                        );
+
+                        continue;
+                    }
+
+                    $product->increment('stock', $item->quantity);
+                }
+            }
+
+            if ($stockRestorationComplete) {
+                $order->stock_restored = true;
+            }
+        }
+
+        // Reverse coupon usage for this successfully paid order.
+        if ($order->coupon_id) {
+
+            $couponUsage = CouponUsage::where(
+                'coupon_id',
+                $order->coupon_id
+            )
+                ->where('user_id', $order->user_id)
+                ->lockForUpdate()
+                ->first();
+
+            if ($couponUsage && $couponUsage->usage_count > 0) {
+                $couponUsage->decrement('usage_count');
+            }
+        }
+
+        // Approve cancellation.
+        $order->update([
+            'order_status' => 'cancelled',
+            'cancellation_status' => 'approved',
+            'cancellation_reviewed_by' => $request->user()->id,
+            'cancellation_reviewed_at' => now(),
+            'cancellation_admin_note' => $validated['note'] ?? null,
+        ]);
+
+        // Record order status history.
+        OrderStatusHistory::create([
+            'order_id' => $order->id,
+            'old_status' => $oldStatus,
+            'new_status' => 'cancelled',
+            'changed_by' => $request->user()->id,
+            'note' => $validated['note']
+                ?? 'Customer cancellation request approved by admin.',
+        ]);
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Cancellation request approved successfully.',
+            'data' => [
+                'order_id' => $order->id,
+                'order_number' => $order->order_number,
+                'old_status' => $oldStatus,
+                'order_status' => $order->order_status,
+                'cancellation_status' => $order->cancellation_status,
+                'stock_deducted' => $order->stock_deducted,
+                'stock_restored' => $order->stock_restored,
+                'payment_status' => $order->payment_status,
+                'refund_required' => true,
+            ],
+        ]);
+    });
+}
+
+
+/**
+ * Reject a customer's cancellation request.
+ */
+public function rejectCancellation(Request $request, $id)
+{
+    $validated = $request->validate([
+        'note' => ['required', 'string', 'max:1000'],
+    ]);
+
+    return DB::transaction(function () use ($request, $id, $validated) {
+
+        $order = Order::whereKey($id)
+            ->lockForUpdate()
+            ->firstOrFail();
+
+        if ($order->cancellation_status !== 'requested') {
+            throw ValidationException::withMessages([
+                'cancellation' => [
+                    'This order does not have a pending cancellation request.',
+                ],
+            ]);
+        }
+
+        $order->update([
+            'cancellation_status' => 'rejected',
+            'cancellation_reviewed_by' => $request->user()->id,
+            'cancellation_reviewed_at' => now(),
+            'cancellation_admin_note' => $validated['note'],
+        ]);
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Cancellation request rejected successfully.',
+            'data' => [
+                'order_id' => $order->id,
+                'order_number' => $order->order_number,
+                'order_status' => $order->order_status,
+                'cancellation_status' => $order->cancellation_status,
+                'cancellation_admin_note' => $order->cancellation_admin_note,
+            ],
+        ]);
+    });
+}
 
 
 

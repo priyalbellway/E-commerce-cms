@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\WishlistController;
 use App\Http\Controllers\Api\CustomerAddressController;
 use App\Http\Controllers\Api\CheckoutController;
 use App\Http\Controllers\Api\OrderController;
+use App\Http\Controllers\Api\RefundController;
 
 // PUBLIC AUTH ROUTES
 Route::post('/register', [AuthController::class, 'register']);
@@ -64,6 +65,13 @@ Route::get('/orders', [OrderController::class, 'myOrders']);
 Route::get('/orders/{id}', [OrderController::class, 'orderDetails']);
 Route::post('/orders', [OrderController::class, 'placeOrder']);
 
+// CUSTOMER ORDER CANCELLATION REQUEST
+Route::post(
+    '/orders/{id}/cancellation-request',
+    [OrderController::class, 'requestCancellation']
+);
+
+
 // ADMIN ORDER MANAGEMENT
 Route::middleware('permission:view-orders')->group(function () {
     Route::get('/admin/orders', [OrderController::class, 'adminIndex']);
@@ -77,6 +85,33 @@ Route::middleware('permission:manage-orders')->group(function () {
     Route::patch('/admin/orders/{id}/status', [OrderController::class, 'updateOrderStatus']);
 });
 
+// ADMIN ORDER CANCELLATION MANAGEMENT
+Route::middleware('permission:cancel-orders')->group(function () {
+
+    // Approve cancellation request
+    Route::patch(
+        '/admin/orders/{id}/cancellation/approve',
+        [OrderController::class, 'approveCancellation']
+    );
+
+    // Reject cancellation request
+    Route::patch(
+        '/admin/orders/{id}/cancellation/reject',
+        [OrderController::class, 'rejectCancellation']
+    );
+
+});
+
+
+// ADMIN REFUND MANAGEMENT
+Route::middleware('permission:manage-returns')->group(function () {
+
+    Route::post(
+        '/admin/orders/{id}/refunds',
+        [RefundController::class, 'initiateRefund']
+    );
+
+});
 
 // RETRY RAZORPAY PAYMENT
 Route::post(

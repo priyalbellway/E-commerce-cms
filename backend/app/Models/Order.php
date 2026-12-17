@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 
 class Order extends Model
 {
@@ -34,6 +35,9 @@ class Order extends Model
         'order_status',
         'notes',
 
+        'stock_deducted',
+        'stock_restored',
+
         // Cancellation Information
         'cancellation_reason',
         'cancellation_status',
@@ -58,6 +62,9 @@ class Order extends Model
             // Cancellation Dates
             'cancellation_requested_at' => 'datetime',
             'cancellation_reviewed_at' => 'datetime',
+
+            'stock_deducted' => 'boolean',
+            'stock_restored' => 'boolean',
         ];
     }
 
@@ -78,6 +85,19 @@ class Order extends Model
     {
         return $this->hasMany(Payment::class);
     }
+
+   // One order can have multiple refunds through its payments
+public function refunds(): HasManyThrough
+{
+    return $this->hasManyThrough(
+        Refund::class,
+        Payment::class,
+        'order_id',
+        'payment_id',
+        'id',
+        'id'
+    );
+}
 
     // One order can have multiple status history records
     public function statusHistories(): HasMany
