@@ -202,6 +202,7 @@ function MyOrders() {
             cancelled: "bg-red-50 text-red-700 border-red-200",
             failed: "bg-red-50 text-red-700 border-red-200",
             paid: "bg-green-50 text-green-700 border-green-200",
+            refunded: "bg-purple-50 text-purple-700 border-purple-200",
         };
 
         return (
@@ -326,8 +327,14 @@ function MyOrders() {
                                 const itemCount = getItemCount(items);
                                 const firstItem = items[0];
 
-                                const paymentStatus =
-                                    order.payment_status || "pending";
+                                const isRefunded = (order.refunds || []).some(
+    (refund) =>
+        String(refund.status || "").toLowerCase() === "processed"
+);
+
+const paymentStatus = isRefunded
+    ? "refunded"
+    : order.payment_status || "pending";
 
                                 const orderStatus =
                                     order.order_status || "pending";

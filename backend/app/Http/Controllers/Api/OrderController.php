@@ -1049,6 +1049,10 @@ public function adminIndex(Request $request)
             'min:0',
             'gte:min_amount',
         ],
+        'cancellation_status' => [
+    'nullable',
+    'in:requested,approved,rejected',
+],
         'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
     ]);
 
@@ -1087,6 +1091,14 @@ public function adminIndex(Request $request)
             $validated['payment_status']
         );
     }
+
+      // Filter by cancellation status.
+if (!empty($validated['cancellation_status'])) {
+    $query->where(
+        'cancellation_status',
+        $validated['cancellation_status']
+    );
+}
 
     // Filter by order date.
     if (!empty($validated['from_date'])) {
@@ -1156,6 +1168,7 @@ public function adminShow($id)
         },
 
         'payments',
+        'refunds',
         'statusHistories',
         'statusHistories.changedBy:id,name',
         'cancellationReviewedBy:id,name',
@@ -1289,6 +1302,10 @@ public function updateOrderStatus(Request $request, $id)
 
 
 
+
+/**
+ * Get authenticated customer's paid orders with product images and refunds.
+ */
 public function myOrders(Request $request)
 {
     $orders = Order::where('user_id', $request->user()->id)
@@ -1302,14 +1319,18 @@ public function myOrders(Request $request)
                     ->orderByDesc('is_primary')
                     ->orderBy('sort_order');
             },
+
             'payments:id,order_id,payment_gateway,amount,currency,payment_status,payment_method,paid_at,created_at',
+
+            'refunds:id,payment_id,amount,currency,status,processed_at,created_at',
         ])
         ->latest()
         ->paginate(10);
 
-    // Attach image URL to every order item.
+    // Process every order in the paginated collection.
     $orders->getCollection()->each(function ($order) {
 
+        // Attach image URL to every order item.
         $order->orderItems->each(function ($item) {
 
             $product = $item->product;
@@ -1342,17 +1363,29 @@ public function myOrders(Request $request)
             $imageUrl = null;
 
             if ($primaryImage) {
-
                 $imageUrl = asset('storage/' . $primaryImage->image);
-
             } elseif ($product?->image) {
-
                 // Legacy product image fallback.
                 $imageUrl = asset('storage/' . $product->image);
             }
 
             $item->setAttribute('image_url', $imageUrl);
         });
+
+        // Expose only customer-safe refund information.
+        $order->setAttribute(
+            'refunds',
+            $order->refunds->map(function ($refund) {
+                return [
+                    'id' => $refund->id,
+                    'amount' => $refund->amount,
+                    'currency' => $refund->currency,
+                    'status' => $refund->status,
+                    'processed_at' => $refund->processed_at,
+                    'created_at' => $refund->created_at,
+                ];
+            })->values()
+        );
     });
 
     return response()->json([
@@ -1372,6 +1405,10 @@ public function myOrders(Request $request)
  */
 
 
+
+/**
+ * Get details of a specific customer's paid order.
+ */
 public function orderDetails(Request $request, $id)
 {
     $order = Order::where('id', $id)
@@ -1381,15 +1418,18 @@ public function orderDetails(Request $request, $id)
             $query->where('payment_status', 'paid');
         })
         ->with([
-    'orderItems.product.images' => function ($query) {
-        $query->where('is_active', true)
-            ->orderByDesc('is_primary')
-            ->orderBy('sort_order');
-    },
-    'payments:id,order_id,payment_gateway,amount,currency,payment_status,payment_method,paid_at,created_at',
-    'statusHistories',
-    'refunds:id,payment_id,gateway_refund_id,amount,currency,status,processed_at,created_at',
-])
+            'orderItems.product.images' => function ($query) {
+                $query->where('is_active', true)
+                    ->orderByDesc('is_primary')
+                    ->orderBy('sort_order');
+            },
+
+            'payments:id,order_id,payment_gateway,amount,currency,payment_status,payment_method,paid_at,created_at',
+
+            'statusHistories',
+
+            'refunds:id,payment_id,amount,currency,status,processed_at,created_at',
+        ])
         ->firstOrFail();
 
     // Attach correct image URL to every order item.
@@ -1400,8 +1440,7 @@ public function orderDetails(Request $request, $id)
         // Default: Parent product image.
         $primaryImage = $product?->images?->first();
 
-        // If this order item has a variant,
-        // prioritize the selected variant's image.
+        // Prioritize selected variant image.
         if ($item->product_variant_id) {
 
             $variant = ProductVariant::where('product_id', $item->product_id)
@@ -1417,7 +1456,6 @@ public function orderDetails(Request $request, $id)
 
             $variantImage = $variant?->images?->first();
 
-            // Variant image gets priority.
             if ($variantImage) {
                 $primaryImage = $variantImage;
             }
@@ -1427,11 +1465,8 @@ public function orderDetails(Request $request, $id)
         $imageUrl = null;
 
         if ($primaryImage) {
-
             $imageUrl = asset('storage/' . $primaryImage->image);
-
         } elseif ($product?->image) {
-
             // Legacy product image fallback.
             $imageUrl = asset('storage/' . $product->image);
         }
@@ -1440,19 +1475,19 @@ public function orderDetails(Request $request, $id)
     });
 
     // Expose only customer-safe refund information.
-$order->setAttribute(
-    'refunds',
-    $order->refunds->map(function ($refund) {
-        return [
-            'id' => $refund->id,
-            'amount' => $refund->amount,
-            'currency' => $refund->currency,
-            'status' => $refund->status,
-            'processed_at' => $refund->processed_at,
-            'created_at' => $refund->created_at,
-        ];
-    })->values()
-);
+    $order->setAttribute(
+        'refunds',
+        $order->refunds->map(function ($refund) {
+            return [
+                'id' => $refund->id,
+                'amount' => $refund->amount,
+                'currency' => $refund->currency,
+                'status' => $refund->status,
+                'processed_at' => $refund->processed_at,
+                'created_at' => $refund->created_at,
+            ];
+        })->values()
+    );
 
     return response()->json([
         'status' => true,

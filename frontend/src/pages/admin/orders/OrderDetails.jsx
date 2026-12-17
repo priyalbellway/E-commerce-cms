@@ -24,6 +24,7 @@ import {
 import {
     getAdminOrderDetails,
     updateAdminOrderStatus,
+    initiateAdminRefund,
 } from "../../../services/orderService";
 
 // ORDER TRACKING STEPS
@@ -69,6 +70,10 @@ function OrderDetails() {
 const [statusNote, setStatusNote] = useState("");
 const [statusUpdateError, setStatusUpdateError] = useState("");
 const [statusUpdateSuccess, setStatusUpdateSuccess] = useState("");
+
+const [initiatingRefund, setInitiatingRefund] = useState(false);
+const [refundError, setRefundError] = useState("");
+const [refundSuccess, setRefundSuccess] = useState("");
 
     // FETCH ADMIN ORDER DETAILS
     const fetchOrderDetails = async () => {
@@ -141,6 +146,41 @@ const handleStatusUpdate = async () => {
 };
 
 
+       // INITIATE ADMIN REFUND
+const handleInitiateRefund = async () => {
+    if (initiatingRefund) return;
+
+    const confirmed = window.confirm(
+        "Are you sure you want to initiate a refund for this order? The backend will calculate the remaining refundable amount."
+    );
+
+    if (!confirmed) return;
+
+    try {
+        setInitiatingRefund(true);
+        setRefundError("");
+        setRefundSuccess("");
+
+        const response = await initiateAdminRefund(id, {});
+
+        setRefundSuccess(
+            response?.message || "Refund initiated successfully."
+        );
+
+        await fetchOrderDetails();
+    } catch (err) {
+        console.error("Refund initiation error:", err);
+
+        setRefundError(
+            err.response?.data?.message ||
+            err.response?.data?.errors?.amount?.[0] ||
+            "Unable to initiate refund."
+        );
+    } finally {
+        setInitiatingRefund(false);
+    }
+};
+
     // HELPERS
     const formatPrice = (amount) =>
         Number(amount || 0).toLocaleString("en-IN", {
@@ -198,13 +238,48 @@ const handleStatusUpdate = async () => {
 
     const orderItems = order?.order_items || [];
 
-    const statusHistories = [...(order?.status_histories || [])].sort(
-        (a, b) =>
-            new Date(a.created_at).getTime() -
-            new Date(b.created_at).getTime()
-    );
+// ORDER STATUS HISTORY
+const statusHistories = [...(order?.status_histories || [])].sort(
+    (a, b) =>
+        new Date(a.created_at).getTime() -
+        new Date(b.created_at).getTime()
+);
 
-    const currentStatus = normalizeStatus(order?.order_status);
+const currentStatus = normalizeStatus(order?.order_status);
+
+// REFUND DETAILS
+const refunds = order?.refunds || [];
+
+const paidPayments = (order?.payments || []).filter(
+    (payment) => normalizeStatus(payment.payment_status) === "paid"
+);
+
+const processedRefundAmount = refunds
+    .filter((refund) => normalizeStatus(refund.status) === "processed")
+    .reduce((total, refund) => total + Number(refund.amount || 0), 0);
+
+const pendingRefund = refunds.some(
+    (refund) => normalizeStatus(refund.status) === "pending"
+);
+
+const paidPaymentAmount =
+    paidPayments.length === 1
+        ? Number(paidPayments[0].amount || 0)
+        : 0;
+
+const remainingRefundableAmount = Math.max(
+    0,
+    paidPaymentAmount - processedRefundAmount
+);
+
+const canInitiateRefund =
+    currentStatus === "cancelled" &&
+    normalizeStatus(order?.cancellation_status) === "approved" &&
+    normalizeStatus(order?.payment_status) === "paid" &&
+    Number(order?.stock_restored) === 1 &&
+    paidPayments.length === 1 &&
+    remainingRefundableAmount > 0 &&
+    !pendingRefund;
 
     const nextStatusMap = {
     confirmed: "processing",
@@ -657,6 +732,165 @@ const canUpdateStatus =
                             Secure payment information
                         </div>
                     </section>
+
+                    {/* REFUND MANAGEMENT */}
+<section className="border border-white/10 bg-[#18191b] p-5">
+
+    <div className="mb-5 flex items-center gap-3 border-b border-white/10 pb-4">
+        <RefreshCw size={18} className="text-[#c9a96e]" />
+
+        <h2 className="font-serif text-lg font-semibold">
+            Refund Management
+        </h2>
+    </div>
+
+    {/* REFUND SUMMARY */}
+    <div className="grid gap-4 sm:grid-cols-2">
+
+        <div className="border border-white/10 bg-[#202123] p-4">
+            <p className="text-[10px] text-gray-500">
+                Total Refunded
+            </p>
+
+            <p className="mt-2 text-lg font-semibold text-green-400">
+                ₹{formatPrice(processedRefundAmount)}
+            </p>
+        </div>
+
+        <div className="border border-white/10 bg-[#202123] p-4">
+            <p className="text-[10px] text-gray-500">
+                Remaining Refundable
+            </p>
+
+            <p className="mt-2 text-lg font-semibold text-[#c9a96e]">
+                ₹{formatPrice(remainingRefundableAmount)}
+            </p>
+        </div>
+
+    </div>
+
+    {/* REFUND HISTORY */}
+    <div className="mt-6">
+
+        <h3 className="mb-4 text-[10px] font-bold uppercase tracking-[0.18em] text-[#c9a96e]">
+            Refund History
+        </h3>
+
+        {refunds.length === 0 ? (
+            <p className="text-xs text-gray-500">
+                No refunds have been initiated for this order.
+            </p>
+        ) : (
+            <div className="space-y-4">
+
+                {refunds.map((refund) => (
+                    <div
+                        key={refund.id}
+                        className="border border-white/10 bg-[#202123] p-4"
+                    >
+
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+
+                            <div>
+                                <p className="text-sm font-semibold text-white">
+                                    {refund.currency || "INR"}{" "}
+                                    {formatPrice(refund.amount)}
+                                </p>
+
+                                <p className="mt-1 text-[10px] text-gray-500">
+                                    Refund ID: #{refund.id}
+                                </p>
+                            </div>
+
+                            <span
+                                className={`border px-3 py-1 text-[10px] font-semibold ${getStatusStyle(refund.status)}`}
+                            >
+                                {formatStatus(refund.status)}
+                            </span>
+
+                        </div>
+
+                        {refund.reason && (
+                            <p className="mt-3 text-[10px] leading-5 text-gray-400">
+                                Reason: {refund.reason}
+                            </p>
+                        )}
+
+                        {refund.processed_at && (
+                            <p className="mt-2 text-[10px] text-green-400">
+                                Processed: {formatDate(refund.processed_at)}
+                            </p>
+                        )}
+
+                        {refund.failed_at && (
+                            <p className="mt-2 text-[10px] text-red-400">
+                                Failed: {formatDate(refund.failed_at)}
+                            </p>
+                        )}
+
+                        {refund.failure_reason && (
+                            <p className="mt-2 text-[10px] leading-5 text-red-400">
+                                Failure: {refund.failure_reason}
+                            </p>
+                        )}
+
+                    </div>
+                ))}
+
+            </div>
+        )}
+    </div>
+
+    {/* REFUND ELIGIBILITY */}
+    <div className="mt-6 border-t border-white/10 pt-5">
+
+        {canInitiateRefund ? (
+            <>
+                <p className="mb-3 text-[10px] leading-5 text-green-400">
+                    This order is eligible for a refund.
+                </p>
+
+                <button
+                    type="button"
+                    onClick={handleInitiateRefund}
+                    disabled={initiatingRefund}
+                    className="flex w-full items-center justify-center gap-2 bg-[#c9a96e] px-4 py-3 text-xs font-bold text-[#101113] transition hover:bg-[#ddbd85] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                    <RefreshCw
+                        size={14}
+                        className={initiatingRefund ? "animate-spin" : ""}
+                    />
+
+                    {initiatingRefund
+                        ? "Initiating Refund..."
+                        : `Initiate Refund · ₹${formatPrice(remainingRefundableAmount)}`}
+                </button>
+            </>
+        ) : (
+            <p className="border border-white/10 bg-[#202123] p-3 text-[10px] leading-5 text-gray-400">
+                {pendingRefund
+                    ? "A refund is already pending. Please wait for its status to update."
+                    : remainingRefundableAmount <= 0 && paidPayments.length === 1
+                    ? "No refundable balance remaining."
+                    : "This order is currently not eligible for a refund."}
+            </p>
+        )}
+
+        {refundError && (
+            <p className="mt-3 border border-red-500/20 bg-red-500/5 p-3 text-xs text-red-400">
+                {refundError}
+            </p>
+        )}
+
+        {refundSuccess && (
+            <p className="mt-3 border border-green-500/20 bg-green-500/5 p-3 text-xs text-green-400">
+                {refundSuccess}
+            </p>
+        )}
+
+    </div>
+
+</section>
 
                     {/* ORDER TRACKING */}
                     <section className="border border-white/10 bg-[#18191b] p-5">

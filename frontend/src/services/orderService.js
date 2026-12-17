@@ -71,3 +71,61 @@ export const updateAdminOrderStatus = async (orderId, statusData) => {
 
     return response.data;
 };
+
+
+
+// ADMIN: GET PENDING CANCELLATION REQUESTS
+export const getAdminCancellationRequests = async (filters = {}) => {
+    const response = await api.get("/admin/orders", {
+        params: {
+            ...filters,
+            cancellation_status: "requested",
+        },
+    });
+
+    return response.data;
+};
+
+// ADMIN: APPROVE CANCELLATION REQUEST
+export const approveAdminCancellation = async (orderId, note = null) => {
+    const response = await api.patch(
+        `/admin/orders/${orderId}/cancellation/approve`,
+        { note }
+    );
+
+    return response.data;
+};
+
+// ADMIN: REJECT CANCELLATION REQUEST
+export const rejectAdminCancellation = async (orderId, note) => {
+    const response = await api.patch(
+        `/admin/orders/${orderId}/cancellation/reject`,
+        { note }
+    );
+
+    return response.data;
+};
+
+
+
+// CUSTOMER: REQUEST ORDER CANCELLATION
+export const requestOrderCancellation = async (orderId, reason) => {
+    const response = await api.post(
+        `/orders/${orderId}/cancellation-request`,
+        { reason }
+    );
+
+    return response.data;
+};
+
+
+
+// ADMIN: INITIATE ORDER REFUND
+export const initiateAdminRefund = async (orderId, refundData = {}) => {
+    const response = await api.post(
+        `/admin/orders/${orderId}/refunds`,
+        refundData
+    );
+
+    return response.data;
+};

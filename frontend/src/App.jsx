@@ -67,6 +67,7 @@ import EditCategory from "./pages/admin/categories/EditCategory";
 // Admin Order Management
 import Orders from "./pages/admin/orders/Orders";
 import AdminOrderDetails from "./pages/admin/orders/OrderDetails";
+import CancellationRequests from "./pages/admin/orders/CancellationRequests";
 
 
 
@@ -138,8 +139,12 @@ function App() {
 
 
                      {/* Admin Order Management */}
-<Route path="orders" element={<Orders />} />
-<Route path="orders/:id" element={<AdminOrderDetails />} />        
+                    <Route path="orders" element={<Orders />} />
+                    <Route path="orders/:id" element={<AdminOrderDetails />} /> 
+
+
+                    {/* Admin Cancellation Requests */}
+                   <Route path="cancellation-requests" element={<CancellationRequests />} />       
             
 
                   {/* Banner Management */} 

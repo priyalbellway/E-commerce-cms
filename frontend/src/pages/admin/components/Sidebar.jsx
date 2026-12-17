@@ -12,6 +12,7 @@ import {
     TicketPercent,
     LogOut,
     ShoppingCart,
+    ClipboardList,
 } from "lucide-react";
 
 function Sidebar({ onLogout }) {
@@ -83,6 +84,11 @@ function Sidebar({ onLogout }) {
             path: "/admin/orders",
             icon: ShoppingCart,
         },
+        {
+    name: "Cancellation Requests",
+    path: "/admin/cancellation-requests",
+    icon: ClipboardList,
+},
     ],
 },
      
@@ -92,7 +98,7 @@ function Sidebar({ onLogout }) {
         <aside className="sticky top-0 flex h-screen min-h-screen w-[75px] shrink-0 flex-col border-r border-white/10 bg-[#171819] px-2.5 py-6 md:w-[260px] md:px-[18px] md:py-7">
 
             {/* Brand */}
-            <div className="border-b border-white/10 px-2.5 pb-7">
+            <div className="border-b border-white/10 px-2.5 pb-2">
                 <h2 className="text-center font-serif text-2xl font-semibold tracking-wider text-[#c9a96e] md:text-left">
                     <span className="hidden md:inline">NOVA.</span>
                     <span className="md:hidden">N</span>
@@ -150,9 +156,9 @@ function Sidebar({ onLogout }) {
             </nav>
 
             {/* Account / Logout */}
-            <div className="mt-auto border-t border-white/10 pt-5">
+            <div className="mt-auto border-t border-white/10 pt-2.5">
 
-                <p className="mb-3 ml-2.5 hidden text-[10px] font-semibold tracking-[2px] text-gray-500 md:block">
+                <p className="mb-1 ml-2.5 hidden text-[10px] font-semibold tracking-[2px] text-gray-500 md:block">
                     ACCOUNT
                 </p>
 
