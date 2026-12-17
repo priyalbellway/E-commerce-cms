@@ -9,6 +9,7 @@ import {
     ShoppingBag,
     UserRound,
     Heart,
+    ShoppingCart,
 } from "lucide-react";
 
 import { useAuth } from "../../../context/AuthContext";
@@ -593,14 +594,7 @@ useEffect(() => {
                 My Addresses
                 <ArrowRight size={15} />
             </Link>
-            <Link
-    to="/orders"
-    onClick={() => setProfileOpen(false)}
-    className="flex items-center justify-between px-3 py-3 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#554b3b] transition hover:bg-[#f8f6f1] hover:text-[#a88b5b]"
->
-    My Orders
-    <ArrowRight size={15} />
-</Link>
+            
         </div>
 
         <button
@@ -685,6 +679,25 @@ useEffect(() => {
                             </span>
                         )}
                     </Link>
+
+                    {/* MY ORDERS */}
+
+{isCustomerAuthenticated && (
+    <Link
+        to="/orders"
+        onClick={() => {
+            closeMegaMenu();
+            setProfileOpen(false);
+            setSuggestionsOpen(false);
+            setMobileSearchOpen(false);
+        }}
+        aria-label="My Orders"
+        title="My Orders"
+        className="flex h-9 w-9 items-center justify-center text-[#39362f] transition duration-300 hover:text-[#a88b5b]"
+    >
+        <ShoppingCart size={21} strokeWidth={1.5} />
+    </Link>
+)}
                 </div>
             </div>
 
