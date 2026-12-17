@@ -64,6 +64,10 @@ import Categories from "./pages/admin/categories/Categories";
 import AddCategory from "./pages/admin/categories/AddCategory";
 import EditCategory from "./pages/admin/categories/EditCategory";
 
+// Admin Order Management
+import Orders from "./pages/admin/orders/Orders";
+import AdminOrderDetails from "./pages/admin/orders/OrderDetails";
+
 
 
 import Banners from "./pages/admin/banners/Banners";
@@ -133,7 +137,10 @@ function App() {
                     <Route path="brands/edit/:id" element={<EditBrand />} />
 
 
-                    
+                     {/* Admin Order Management */}
+<Route path="orders" element={<Orders />} />
+<Route path="orders/:id" element={<AdminOrderDetails />} />        
+            
 
                   {/* Banner Management */} 
                <Route path="banners" element={<Banners />} />
@@ -142,6 +149,8 @@ function App() {
 <Route path="coupons" element={<Coupons />} />
 <Route path="coupons/add" element={<AddCoupon />} />
 <Route path="coupons/edit/:id" element={<EditCoupon />} />
+
+
                   
                 </Route>
             </Route>

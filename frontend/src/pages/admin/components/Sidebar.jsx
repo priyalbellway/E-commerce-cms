@@ -11,6 +11,7 @@ import {
     Images,
     TicketPercent,
     LogOut,
+    ShoppingCart,
 } from "lucide-react";
 
 function Sidebar({ onLogout }) {
@@ -73,6 +74,17 @@ function Sidebar({ onLogout }) {
     ],
 },
 
+
+        {
+    title: "ORDER MANAGEMENT",
+    items: [
+        {
+            name: "Orders",
+            path: "/admin/orders",
+            icon: ShoppingCart,
+        },
+    ],
+},
      
     ];
 

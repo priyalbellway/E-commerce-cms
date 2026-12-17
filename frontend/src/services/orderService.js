@@ -46,4 +46,28 @@ export const getOrderDetails = async (id) => {
 };
 
 
+ 
+// ADMIN: GET ALL ORDERS WITH SEARCH AND FILTERS
+export const getAdminOrders = async (filters = {}) => {
+    const response = await api.get("/admin/orders", {
+        params: filters,
+    });
 
+    return response.data;
+};
+
+// ADMIN: GET SINGLE ORDER DETAILS
+export const getAdminOrderDetails = async (id) => {
+    const response = await api.get(`/admin/orders/${id}`);
+    return response.data;
+};
+
+// ADMIN: UPDATE ORDER STATUS
+export const updateAdminOrderStatus = async (orderId, statusData) => {
+    const response = await api.patch(
+        `/admin/orders/${orderId}/status`,
+        statusData
+    );
+
+    return response.data;
+};
