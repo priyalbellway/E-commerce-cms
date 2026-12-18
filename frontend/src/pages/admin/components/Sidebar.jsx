@@ -13,6 +13,7 @@ import {
     LogOut,
     ShoppingCart,
     ClipboardList,
+    Settings,
 } from "lucide-react";
 
 function Sidebar({ onLogout }) {
@@ -89,6 +90,17 @@ function Sidebar({ onLogout }) {
     path: "/admin/cancellation-requests",
     icon: ClipboardList,
 },
+    ],
+},
+
+{
+    title: "STORE SETTINGS",
+    items: [
+        {
+            name: "Checkout Settings",
+            path: "/admin/checkout-settings",
+            icon: Settings,
+        },
     ],
 },
      

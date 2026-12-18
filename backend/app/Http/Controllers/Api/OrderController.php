@@ -13,11 +13,13 @@ use App\Models\CouponUsage;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Services\RazorpayService;
+use App\Services\CheckoutPricingService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+
 use Throwable;
 
 class OrderController extends Controller
@@ -27,7 +29,8 @@ class OrderController extends Controller
      */
     public function placeOrder(
         Request $request,
-        RazorpayService $razorpayService
+    RazorpayService $razorpayService,
+    CheckoutPricingService $pricingService
     ) {
         $validated = $request->validate([
             'address_id' => [
@@ -45,7 +48,7 @@ class OrderController extends Controller
         $user = $request->user();
 
         // Step 1: Create NOVA order inside transaction.
-        $order = DB::transaction(function () use ($validated, $user) {
+        $order = DB::transaction(function () use ($validated, $user, $pricingService) {
 
             $address = $user->addresses()
                 ->where('id', $validated['address_id'])
@@ -70,7 +73,7 @@ class OrderController extends Controller
                 ]);
             }
 
-            $subtotalPaise = 0;
+            
             $orderItemsData = [];
 
             foreach ($cartItems as $cartItem) {
@@ -153,7 +156,7 @@ class OrderController extends Controller
                 $lineTotalPaise = $unitPricePaise *
                     (int) $cartItem->quantity;
 
-                $subtotalPaise += $lineTotalPaise;
+                
 
                 $orderItemsData[] = [
                     // Original cart item reference.
@@ -179,121 +182,52 @@ class OrderController extends Controller
                         '.',
                         ''
                     ),
+
+                    'gst_rate' => (float) $product->gst_rate,
                 ];
             }
 
-            // Shipping and tax are currently zero.
-            $shippingPaise = 0;
-            $taxPaise = 0;
-            $discountPaise = 0;
+            // Fetch selected coupon with database lock.
+$coupon = null;
 
-            $coupon = null;
+if (!empty($validated['coupon_id'])) {
+    $coupon = Coupon::whereKey($validated['coupon_id'])
+        ->lockForUpdate()
+        ->first();
 
-            // Validate coupon.
-            if (!empty($validated['coupon_id'])) {
+    if (!$coupon) {
+        throw ValidationException::withMessages([
+            'coupon_id' => [
+                'This coupon is invalid.',
+            ],
+        ]);
+    }
+}
 
-                $coupon = Coupon::whereKey($validated['coupon_id'])
-                    ->lockForUpdate()
-                    ->first();
+// Prepare order items for shared pricing calculation.
+$pricingItems = [];
 
-                if (!$coupon || !$coupon->is_active) {
-                    throw ValidationException::withMessages([
-                        'coupon_id' => [
-                            'This coupon is invalid or inactive.',
-                        ],
-                    ]);
-                }
+foreach ($orderItemsData as $item) {
+    $pricingItems[] = [
+        'unit_price' => $item['unit_price'],
+        'quantity' => $item['quantity'],
+        'gst_rate' => $item['gst_rate'],
+    ];
+}
 
-                if (
-                    $coupon->start_date &&
-                    now()->lt($coupon->start_date)
-                ) {
-                    throw ValidationException::withMessages([
-                        'coupon_id' => [
-                            'This coupon is not available yet.',
-                        ],
-                    ]);
-                }
+// Calculate subtotal, coupon discount, GST and shipping.
+$pricing = $pricingService->calculate(
+    $pricingItems,
+    $coupon,
+    (int) $user->id
+);
 
-                if (
-                    $coupon->expiry_date &&
-                    now()->gt($coupon->expiry_date)
-                ) {
-                    throw ValidationException::withMessages([
-                        'coupon_id' => [
-                            'This coupon has expired.',
-                        ],
-                    ]);
-                }
+// Attach calculated GST to each order item.
+foreach ($orderItemsData as $index => &$item) {
+    $item['tax_amount'] = $pricing['items'][$index]['tax_amount'];
+}
 
-                $minimumPaise = (int) round(
-                    (float) $coupon->minimum_order_amount * 100
-                );
-
-                if ($subtotalPaise < $minimumPaise) {
-                    throw ValidationException::withMessages([
-                        'coupon_id' => [
-                            'Minimum order amount for this coupon is ₹' .
-                            number_format(
-                                (float) $coupon->minimum_order_amount,
-                                2
-                            ),
-                        ],
-                    ]);
-                }
-
-                $usageCount = CouponUsage::where('coupon_id', $coupon->id)
-                    ->where('user_id', $user->id)
-                    ->value('usage_count') ?? 0;
-
-                // Null usage limit means unlimited usage.
-                if (
-                    $coupon->usage_limit_per_user !== null &&
-                    $usageCount >= $coupon->usage_limit_per_user
-                ) {
-                    throw ValidationException::withMessages([
-                        'coupon_id' => [
-                            'You have reached the usage limit for this coupon.',
-                        ],
-                    ]);
-                }
-
-                if ($coupon->discount_type === 'percentage') {
-
-                    $discountPaise = (int) round(
-                        ($subtotalPaise *
-                            (float) $coupon->discount_value) / 100
-                    );
-
-                } elseif ($coupon->discount_type === 'fixed') {
-
-                    $discountPaise = (int) round(
-                        (float) $coupon->discount_value * 100
-                    );
-                }
-
-                if ($coupon->maximum_discount !== null) {
-
-                    $maximumDiscountPaise = (int) round(
-                        (float) $coupon->maximum_discount * 100
-                    );
-
-                    $discountPaise = min(
-                        $discountPaise,
-                        $maximumDiscountPaise
-                    );
-                }
-
-                $discountPaise = min(
-                    $discountPaise,
-                    $subtotalPaise
-                );
-            }
-
-            $totalPaise = $subtotalPaise
-                + $shippingPaise
-                + $taxPaise
-                - $discountPaise;
+unset($item);
 
             // Generate unique order number.
             do {
@@ -322,39 +256,39 @@ class OrderController extends Controller
                 ]),
 
                 'subtotal' => number_format(
-                    $subtotalPaise / 100,
-                    2,
-                    '.',
-                    ''
-                ),
+    $pricing['subtotal'],
+    2,
+    '.',
+    ''
+),
 
-                'shipping_charge' => number_format(
-                    $shippingPaise / 100,
-                    2,
-                    '.',
-                    ''
-                ),
+'shipping_charge' => number_format(
+    $pricing['shipping_charge'],
+    2,
+    '.',
+    ''
+),
 
-                'discount' => number_format(
-                    $discountPaise / 100,
-                    2,
-                    '.',
-                    ''
-                ),
+'discount' => number_format(
+    $pricing['discount'],
+    2,
+    '.',
+    ''
+),
 
-                'tax_amount' => number_format(
-                    $taxPaise / 100,
-                    2,
-                    '.',
-                    ''
-                ),
+'tax_amount' => number_format(
+    $pricing['tax_amount'],
+    2,
+    '.',
+    ''
+),
 
-                'total_amount' => number_format(
-                    $totalPaise / 100,
-                    2,
-                    '.',
-                    ''
-                ),
+'total_amount' => number_format(
+    $pricing['total_amount'],
+    2,
+    '.',
+    ''
+),
 
                 'currency' => 'INR',
                 'payment_method' => 'razorpay',
@@ -378,12 +312,12 @@ class OrderController extends Controller
                 'order_id' => $order->id,
                 'payment_gateway' => 'razorpay',
 
-                'amount' => number_format(
-                    $totalPaise / 100,
-                    2,
-                    '.',
-                    ''
-                ),
+               'amount' => number_format(
+    $pricing['total_amount'],
+    2,
+    '.',
+    ''
+),
 
                 'currency' => 'INR',
                 'payment_status' => 'pending',

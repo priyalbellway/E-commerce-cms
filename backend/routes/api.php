@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\CustomerAddressController;
 use App\Http\Controllers\Api\CheckoutController;
 use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\RefundController;
+use App\Http\Controllers\Api\CheckoutSettingController;
 
 // PUBLIC AUTH ROUTES
 Route::post('/register', [AuthController::class, 'register']);
@@ -225,6 +226,21 @@ Route::middleware('permission:delete-categories')->group(function () {
         '/products/{id}',
         [ProductController::class, 'destroy']
     );
+
+    // ADMIN CHECKOUT SETTINGS
+Route::middleware('permission:manage-site-content')->group(function () {
+
+    Route::get(
+        '/admin/checkout-settings',
+        [CheckoutSettingController::class, 'show']
+    );
+
+    Route::put(
+        '/admin/checkout-settings',
+        [CheckoutSettingController::class, 'update']
+    );
+
+});
 
     // BANNER MANAGEMENT
 Route::middleware('permission:manage-site-content')->group(function () {

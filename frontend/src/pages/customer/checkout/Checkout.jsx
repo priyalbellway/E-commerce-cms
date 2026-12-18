@@ -1048,21 +1048,40 @@ try {
                                                 </div>
                                             )}
 
-                                            <div className="flex justify-between text-sm">
-                                                <span className="text-gray-500">
-                                                    Tax
-                                                </span>
+                                            {checkoutData.pricing.gst_breakdown?.length > 0 ? (
+    checkoutData.pricing.gst_breakdown.map((gst, index) => (
+        <div
+            key={`${gst.gst_rate}-${index}`}
+            className="flex justify-between text-sm"
+        >
+            <span className="text-gray-500">
+                GST ({Number(gst.gst_rate)}%)
+            </span>
 
-                                                <span>
-                                                    ₹
-                                                    {Number(
-                                                        checkoutData.pricing.tax_amount
-                                                    ).toLocaleString("en-IN", {
-                                                        minimumFractionDigits: 2,
-                                                        maximumFractionDigits: 2,
-                                                    })}
-                                                </span>
-                                            </div>
+            <span>
+                ₹
+                {Number(gst.tax_amount).toLocaleString("en-IN", {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                })}
+            </span>
+        </div>
+    ))
+) : (
+    <div className="flex justify-between text-sm">
+        <span className="text-gray-500">
+            GST
+        </span>
+
+        <span>
+            ₹
+            {Number(checkoutData.pricing.tax_amount).toLocaleString("en-IN", {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+            })}
+        </span>
+    </div>
+)}
                                         </div>
 
                                         <div className="mt-6 flex items-center justify-between border-t border-gray-200 pt-5">

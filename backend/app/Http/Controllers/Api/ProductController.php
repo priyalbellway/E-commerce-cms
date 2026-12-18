@@ -240,6 +240,7 @@ public function store(Request $request)
 
         'mrp' => 'required|numeric|min:0',
         'discount' => 'required|numeric|min:0|max:100',
+        'gst_rate' => 'sometimes|required|numeric|min:0|max:100',
         'stock' => 'required|integer|min:0',
 
         'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
@@ -383,6 +384,7 @@ public function store(Request $request)
 
             'mrp' => 'sometimes|required|numeric|min:0',
             'discount' => 'sometimes|required|numeric|min:0|max:100',
+            'gst_rate' => 'sometimes|required|numeric|min:0|max:100',
             'stock' => 'sometimes|required|integer|min:0',
             'status' => 'sometimes|boolean',
             'is_trending' => 'sometimes|boolean',

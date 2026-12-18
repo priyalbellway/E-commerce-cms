@@ -21,6 +21,7 @@ protected $fillable = [
     'mrp',
     'discount',
     'price',
+    'gst_rate',
     'stock',
     'image',
     'status',
@@ -32,6 +33,7 @@ protected $casts = [
     'is_trending' => 'boolean',
     'stock' => 'integer',
     'price' => 'decimal:2',
+    'gst_rate' => 'decimal:2',
 ];
 
     public function brand(): BelongsTo

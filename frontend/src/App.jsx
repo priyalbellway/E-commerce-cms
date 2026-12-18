@@ -70,8 +70,11 @@ import AdminOrderDetails from "./pages/admin/orders/OrderDetails";
 import CancellationRequests from "./pages/admin/orders/CancellationRequests";
 
 
-
+// Admin Banner Management
 import Banners from "./pages/admin/banners/Banners";
+
+// Admin Checkout Settings
+import CheckoutSettings from "./pages/admin/settings/CheckoutSettings";
 
 function App() {
     return (
@@ -149,6 +152,9 @@ function App() {
 
                   {/* Banner Management */} 
                <Route path="banners" element={<Banners />} />
+
+               {/* Checkout Settings */}
+            <Route path="checkout-settings" element={<CheckoutSettings />}/>
 
                {/* Coupon Management */}
 <Route path="coupons" element={<Coupons />} />

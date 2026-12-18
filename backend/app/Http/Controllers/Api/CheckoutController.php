@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Api;
 
 
 use App\Http\Controllers\Controller;
+use App\Services\CheckoutPricingService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
+
 
 class CheckoutController extends Controller
 {
@@ -13,7 +15,10 @@ class CheckoutController extends Controller
      * Validate checkout details, calculate prices
      * and apply a valid coupon.
      */
-    public function checkout(Request $request)
+    public function checkout(
+    Request $request,
+    CheckoutPricingService $pricingService
+) 
     {
         $validated = $request->validate([
             'address_id' => [
@@ -56,7 +61,7 @@ class CheckoutController extends Controller
             ]);
         }
 
-        $subtotalPaise = 0;
+        
         $calculatedItems = [];
 
         // Validate availability and calculate each item's price.
@@ -141,7 +146,7 @@ class CheckoutController extends Controller
 
             $lineTotalPaise = $unitPricePaise * (int) $item->quantity;
 
-            $subtotalPaise += $lineTotalPaise;
+            
 
             $itemData = $item->toArray();
 
@@ -152,138 +157,105 @@ class CheckoutController extends Controller
                 ''
             );
 
-            $itemData['line_total'] = number_format(
-                $lineTotalPaise / 100,
+              $itemData['line_total'] = number_format(
+    $lineTotalPaise / 100,
+    2,
+    '.',
+    ''
+);
+
+$itemData['gst_rate'] = (float) $product->gst_rate;
+
+$calculatedItems[] = $itemData;
+
+        }
+
+        // Fetch selected coupon, if any.
+$coupon = null;
+$appliedCoupon = null;
+
+if (!empty($validated['coupon_id'])) {
+    $coupon = \App\Models\Coupon::find($validated['coupon_id']);
+
+    if (!$coupon) {
+        throw ValidationException::withMessages([
+            'coupon_id' => ['The selected coupon is invalid.'],
+        ]);
+    }
+
+    $appliedCoupon = [
+        'id' => $coupon->id,
+        'code' => $coupon->code,
+        'discount_type' => $coupon->discount_type,
+        'discount_value' => number_format(
+            (float) $coupon->discount_value,
+            2,
+            '.',
+            ''
+        ),
+    ];
+}
+
+// Prepare pricing input.
+$pricingItems = [];
+
+foreach ($calculatedItems as $item) {
+    $pricingItems[] = [
+        'unit_price' => $item['unit_price'],
+        'quantity' => $item['quantity'],
+        'gst_rate' => $item['gst_rate'],
+    ];
+}
+
+// Calculate all checkout charges through shared service.
+$pricing = $pricingService->calculate(
+    $pricingItems,
+    $coupon,
+    (int) $user->id
+);
+
+// Update cart items with calculated GST and discount.
+foreach ($calculatedItems as $index => &$item) {
+    $item['tax_amount'] = $pricing['items'][$index]['tax_amount'];
+    $item['discount_amount'] = $pricing['items'][$index]['discount_amount'];
+    $item['discounted_line_total'] = $pricing['items'][$index]['discounted_line_total'];
+}
+
+unset($item);
+
+// Prepare GST breakdown percentage-wise.
+$gstBreakdown = [];
+
+foreach ($calculatedItems as $item) {
+    $rate = number_format(
+        (float) $item['gst_rate'],
+        2,
+        '.',
+        ''
+    );
+
+    if (!isset($gstBreakdown[$rate])) {
+        $gstBreakdown[$rate] = 0;
+    }
+
+    $gstBreakdown[$rate] += (float) $item['tax_amount'];
+}
+
+// Format GST breakdown for API response.
+$gstBreakdown = collect($gstBreakdown)
+    ->map(function ($amount, $rate) {
+        return [
+            'gst_rate' => $rate,
+            'tax_amount' => number_format(
+                $amount,
                 2,
                 '.',
                 ''
-            );
-
-            $calculatedItems[] = $itemData;
-        }
-
-        // Shipping and tax are zero until configured.
-        $shippingPaise = 0;
-        $taxPaise = 0;
-        $discountPaise = 0;
-
-        $appliedCoupon = null;
-
-        // Apply coupon only when customer has selected one.
-        if (!empty($validated['coupon_id'])) {
-
-            $coupon = \App\Models\Coupon::where(
-                'id',
-                $validated['coupon_id']
-            )->first();
-
-            if (!$coupon || !$coupon->is_active) {
-                throw ValidationException::withMessages([
-                    'coupon_id' => ['This coupon is invalid or inactive.'],
-                ]);
-            }
-
-            // Check coupon start date.
-            if (
-                $coupon->start_date &&
-                now()->lt($coupon->start_date)
-            ) {
-                throw ValidationException::withMessages([
-                    'coupon_id' => ['This coupon is not available yet.'],
-                ]);
-            }
-
-            // Check coupon expiry date.
-            if (
-                $coupon->expiry_date &&
-                now()->gt($coupon->expiry_date)
-            ) {
-                throw ValidationException::withMessages([
-                    'coupon_id' => ['This coupon has expired.'],
-                ]);
-            }
-
-            // Check minimum order amount.
-            $minimumAmountPaise = (int) round(
-                (float) $coupon->minimum_order_amount * 100
-            );
-
-            if ($subtotalPaise < $minimumAmountPaise) {
-                throw ValidationException::withMessages([
-                    'coupon_id' => [
-                        'Minimum order amount for this coupon is ₹' .
-                        number_format(
-                            (float) $coupon->minimum_order_amount,
-                            2
-                        ) . '.',
-                    ],
-                ]);
-            }
-
-            // Check how many times this customer has used the coupon.
-            $usageCount = $coupon->usages()
-                ->where('user_id', $user->id)
-                ->value('usage_count') ?? 0;
-
-            if ($usageCount >= $coupon->usage_limit_per_user) {
-                throw ValidationException::withMessages([
-                    'coupon_id' => [
-                        'You have reached the usage limit for this coupon.',
-                    ],
-                ]);
-            }
-
-            // Calculate fixed or percentage discount.
-            if ($coupon->discount_type === 'percentage') {
-
-                $discountPaise = (int) round(
-                    ($subtotalPaise * (float) $coupon->discount_value) / 100
-                );
-
-            } elseif ($coupon->discount_type === 'fixed') {
-
-                $discountPaise = (int) round(
-                    (float) $coupon->discount_value * 100
-                );
-            }
-
-            // Apply maximum discount limit if configured.
-            if ($coupon->maximum_discount !== null) {
-
-                $maximumDiscountPaise = (int) round(
-                    (float) $coupon->maximum_discount * 100
-                );
-
-                $discountPaise = min(
-                    $discountPaise,
-                    $maximumDiscountPaise
-                );
-            }
-
-            // Discount cannot exceed the subtotal.
-            $discountPaise = min(
-                $discountPaise,
-                $subtotalPaise
-            );
-
-            $appliedCoupon = [
-                'id' => $coupon->id,
-                'code' => $coupon->code,
-                'discount_type' => $coupon->discount_type,
-                'discount_value' => number_format(
-                    (float) $coupon->discount_value,
-                    2,
-                    '.',
-                    ''
-                ),
-            ];
-        }
-
-        // Calculate final payable amount.
-        $totalPaise = $subtotalPaise
-            + $shippingPaise
-            + $taxPaise
-            - $discountPaise;
+            ),
+        ];
+    })
+    ->values()
+    ->all();
 
         return response()->json([
             'status' => true,
@@ -293,51 +265,53 @@ class CheckoutController extends Controller
                 : 'Checkout validated and prices calculated successfully.',
 
             'data' => [
-                'address' => $address,
+    'address' => $address,
 
-                'cart_items' => $calculatedItems,
+    'cart_items' => $calculatedItems,
 
-                'coupon' => $appliedCoupon,
+    'coupon' => $appliedCoupon,
 
-                'pricing' => [
-                    'subtotal' => number_format(
-                        $subtotalPaise / 100,
-                        2,
-                        '.',
-                        ''
-                    ),
+    'pricing' => [
+        'subtotal' => number_format(
+            $pricing['subtotal'],
+            2,
+            '.',
+            ''
+        ),
 
-                    'shipping_charge' => number_format(
-                        $shippingPaise / 100,
-                        2,
-                        '.',
-                        ''
-                    ),
+        'shipping_charge' => number_format(
+            $pricing['shipping_charge'],
+            2,
+            '.',
+            ''
+        ),
 
-                    'discount' => number_format(
-                        $discountPaise / 100,
-                        2,
-                        '.',
-                        ''
-                    ),
+        'discount' => number_format(
+            $pricing['discount'],
+            2,
+            '.',
+            ''
+        ),
 
-                    'tax_amount' => number_format(
-                        $taxPaise / 100,
-                        2,
-                        '.',
-                        ''
-                    ),
+        'tax_amount' => number_format(
+            $pricing['tax_amount'],
+            2,
+            '.',
+            ''
+        ),
+        'gst_breakdown' => $gstBreakdown,
 
-                    'total_amount' => number_format(
-                        $totalPaise / 100,
-                        2,
-                        '.',
-                        ''
-                    ),
+        'total_amount' => number_format(
+            $pricing['total_amount'],
+            2,
+            '.',
+            ''
+        ),
 
-                    'currency' => 'INR',
-                ],
-            ],
+        'currency' => 'INR',
+    ],
+],
+
         ]);
     }
 }

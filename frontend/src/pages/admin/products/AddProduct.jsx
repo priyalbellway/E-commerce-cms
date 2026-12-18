@@ -36,6 +36,7 @@ function AddProduct() {
         mrp: "",
         discount: "",
         price: "",
+        gst_rate: "18",
         stock: "",
         brand_id: "",
         category_id: "",
@@ -308,6 +309,7 @@ function AddProduct() {
             // Product pricing and stock
             data.append("mrp", formData.mrp);
             data.append("discount", formData.discount || 0);
+            data.append("gst_rate", formData.gst_rate);
             data.append("stock", formData.stock);
 
             // Product classification
@@ -712,6 +714,32 @@ function AddProduct() {
                                 className={inputClass}
                             />
                         </div>
+
+
+{/* GST Rate */}
+<div>
+    <label className={labelClass}>
+        GST Rate (%)
+    </label>
+
+    <select
+        name="gst_rate"
+        value={formData.gst_rate}
+        onChange={handleChange}
+        className={inputClass}
+    >
+        <option value="0">0% - No GST</option>
+        <option value="5">5%</option>
+        <option value="12">12%</option>
+        <option value="18">18%</option>
+        <option value="28">28%</option>
+    </select>
+
+    <p className="mt-1 text-[10px] text-gray-500">
+        GST will be added over the selling price.
+    </p>
+</div>
+
 
                         {/* Selling Price */}
                         <div>

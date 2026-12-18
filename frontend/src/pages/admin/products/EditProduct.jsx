@@ -49,6 +49,7 @@ function EditProduct() {
         mrp: "",
         discount: "0",
         price: "",
+        gst_rate: "0",
         stock: "",
         brand_id: "",
         category_id: "",
@@ -135,6 +136,7 @@ function EditProduct() {
                     description: product.description || "",
                     mrp: product.mrp ?? "",
                     discount: product.discount ?? "0",
+                    gst_rate: String(Number(product.gst_rate ?? 0)),
                     price: product.price ?? "",
                     stock: product.stock ?? "",
                     brand_id: String(product.brand_id ?? ""),
@@ -448,6 +450,7 @@ const handleVariantImageStatus = (variantIndex, imageId, status) => {
             // Product pricing and stock
             data.append("mrp", formData.mrp);
             data.append("discount", formData.discount || 0);
+            data.append("gst_rate", formData.gst_rate);
             data.append("price", formData.price);
             data.append("stock", formData.stock);
 
@@ -873,6 +876,27 @@ variants.forEach((variant) => {
                                 className={inputClass}
                             />
                         </div>
+
+                        <div>
+    <label className={labelClass}>GST Rate (%)</label>
+
+    <select
+        name="gst_rate"
+        value={formData.gst_rate}
+        onChange={handleChange}
+        className={inputClass}
+    >
+        <option value="0">0% - No GST</option>
+        <option value="5">5%</option>
+        <option value="12">12%</option>
+        <option value="18">18%</option>
+        <option value="28">28%</option>
+    </select>
+
+    <p className="mt-1 text-[10px] text-gray-500">
+        GST will be added over the selling price.
+    </p>
+</div>
 
                         <div>
                             <label className={labelClass}>Selling Price (₹)</label>
