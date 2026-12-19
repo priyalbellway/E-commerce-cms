@@ -19,12 +19,14 @@ import {
     Phone,
     Hash,
     RefreshCw,
+    Download,
 } from "lucide-react";
 
 import {
     getAdminOrderDetails,
     updateAdminOrderStatus,
     initiateAdminRefund,
+    downloadAdminInvoice,
 } from "../../../services/orderService";
 
 // ORDER TRACKING STEPS
@@ -145,6 +147,32 @@ const handleStatusUpdate = async () => {
     }
 };
 
+const handleDownloadInvoice = async () => {
+    try {
+        const response = await downloadAdminInvoice(id);
+
+        const url = window.URL.createObjectURL(
+            new Blob([response.data], { type: "application/pdf" })
+        );
+
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `NOVA-Invoice-${order?.order_number || id}.pdf`;
+
+        document.body.appendChild(link);
+        link.click();
+
+        link.remove();
+        window.URL.revokeObjectURL(url);
+    } catch (error) {
+        console.error("Invoice download failed:", error);
+
+        alert(
+            error.response?.data?.message ||
+            "Unable to download invoice. Please try again."
+        );
+    }
+};
 
        // INITIATE ADMIN REFUND
 const handleInitiateRefund = async () => {
@@ -456,6 +484,16 @@ const canUpdateStatus =
                                 ₹{formatPrice(order.total_amount)}
                             </p>
                         </div>
+                        {normalizeStatus(order.payment_status) === "paid" && (
+    <button
+        type="button"
+        onClick={handleDownloadInvoice}
+        className="flex items-center justify-center gap-2 bg-[#c9a96e] px-4 py-3 text-xs font-bold text-[#101113] transition hover:bg-[#ddbd85]"
+    >
+        <Download size={15} />
+        Download Invoice
+    </button>
+)}
                     </div>
                 </div>
             </div>

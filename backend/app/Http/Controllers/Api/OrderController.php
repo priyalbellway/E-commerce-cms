@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Order;
+use App\Models\Invoice;
 use App\Models\OrderItem;
 use App\Models\Payment;
 use App\Models\OrderStatusHistory;
@@ -899,6 +900,36 @@ $payment = Payment::where('order_id', $order->id)
     'stock_deducted' => $inventoryAvailable,
     'stock_restored' => false,
 ]);
+
+            // Step 11: Generate invoice after successful payment.
+Invoice::firstOrCreate(
+    [
+        'order_id' => $order->id,
+    ],
+    [
+        'invoice_number' => 'NOVA-INV-' . now()->format('Ymd') . '-' . strtoupper(Str::random(6)),
+        'invoice_date' => now()->toDateString(),
+
+        'billing_snapshot' => [
+            'customer_name' => $order->address_snapshot['full_name'] ?? null,
+            'phone' => $order->address_snapshot['phone'] ?? null,
+            'address_line_1' => $order->address_snapshot['address_line_1'] ?? null,
+            'address_line_2' => $order->address_snapshot['address_line_2'] ?? null,
+            'city' => $order->address_snapshot['city'] ?? null,
+            'state' => $order->address_snapshot['state'] ?? null,
+            'postal_code' => $order->address_snapshot['postal_code'] ?? null,
+            'country' => $order->address_snapshot['country'] ?? null,
+        ],
+
+        'subtotal' => $order->subtotal,
+        'discount' => $order->discount,
+        'shipping_charge' => $order->shipping_charge,
+        'tax_amount' => $order->tax_amount,
+        'total_amount' => $order->total_amount,
+        'currency' => $order->currency ?? 'INR',
+        'invoice_status' => 'issued',
+    ]
+);
 
 
             // Save history when order status changes.

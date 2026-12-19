@@ -129,3 +129,29 @@ export const initiateAdminRefund = async (orderId, refundData = {}) => {
 
     return response.data;
 };
+
+
+// CUSTOMER: DOWNLOAD ORDER INVOICE PDF
+export const downloadCustomerInvoice = async (orderId) => {
+    const response = await api.get(
+        `/orders/${orderId}/invoice`,
+        {
+            responseType: "blob",
+        }
+    );
+
+    return response;
+};
+
+
+// ADMIN: DOWNLOAD ORDER INVOICE PDF
+export const downloadAdminInvoice = async (orderId) => {
+    const response = await api.get(
+        `/admin/orders/${orderId}/invoice`,
+        {
+            responseType: "blob",
+        }
+    );
+
+    return response;
+};

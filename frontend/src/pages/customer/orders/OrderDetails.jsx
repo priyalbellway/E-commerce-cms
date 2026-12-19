@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+
 import {
     ArrowLeft,
     Package,
@@ -16,12 +17,14 @@ import {
     X,
     XCircle,
     AlertCircle,
+    Download,
 } from "lucide-react";
 
 import Navbar from "../components/Navbar";
 import {
     getOrderDetails,
     requestOrderCancellation,
+     downloadCustomerInvoice,
 } from "../../../services/orderService";
 
 // =================================================
@@ -191,6 +194,7 @@ function OrderDetails() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
 
+    const [invoiceDownloading, setInvoiceDownloading] = useState(false);
 
 const [showCancellationModal, setShowCancellationModal] = useState(false);
 const [cancellationReason, setCancellationReason] = useState("");
@@ -227,6 +231,34 @@ const [cancellationSuccess, setCancellationSuccess] = useState("");
         }
     };
 
+    const handleDownloadInvoice = async () => {
+    try {
+        setInvoiceDownloading(true);
+
+        const response = await downloadCustomerInvoice(order.id);
+
+        const pdfBlob = new Blob([response.data], {
+            type: "application/pdf",
+        });
+
+        const downloadUrl = window.URL.createObjectURL(pdfBlob);
+
+        const link = document.createElement("a");
+        link.href = downloadUrl;
+        link.download = `NOVA-Invoice-${order.order_number}.pdf`;
+
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+
+        window.URL.revokeObjectURL(downloadUrl);
+    } catch (error) {
+        console.error("Invoice download failed:", error);
+        alert("Unable to download invoice. Please try again.");
+    } finally {
+        setInvoiceDownloading(false);
+    }
+};
 
 const handleCancellationSubmit = async () => {
     const reason = cancellationReason.trim();
@@ -485,8 +517,7 @@ const canRequestCancellation =
         </p>
     </div>
 )}
-
-                               {/* CANCELLATION REQUEST STATUS */}
+                       {/* CANCELLATION REQUEST STATUS */}
                             {cancellationStatus === "requested" && (
                                 <div className="mb-5 flex items-start gap-3 border border-amber-200 bg-amber-50 p-4">
                                     <Clock size={18} className="mt-0.5 shrink-0 text-amber-600" />
@@ -1153,6 +1184,21 @@ const canRequestCancellation =
                                             ₹{formatPrice(order.total_amount)}
                                         </span>
                                     </div>
+
+                                    {isPaymentPaid && (
+    <button
+        type="button"
+        onClick={handleDownloadInvoice}
+        disabled={invoiceDownloading}
+        className="mb-3 flex w-full items-center justify-center gap-3 border border-[#c9a96e] bg-white px-4 py-3.5 text-[10px] font-bold uppercase tracking-[0.15em] text-[#a88952] transition-all duration-300 hover:bg-[#f8f3e9] disabled:cursor-not-allowed disabled:opacity-60"
+    >
+        <Download size={16} />
+
+        {invoiceDownloading
+            ? "Downloading Invoice..."
+            : "Download Invoice"}
+    </button>
+)}
 
                                     <Link
                                         to="/my-orders"

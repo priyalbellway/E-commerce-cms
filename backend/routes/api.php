@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\CustomerAddressController;
 use App\Http\Controllers\Api\CheckoutController;
 use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\RefundController;
+use App\Http\Controllers\Api\InvoiceController;
 use App\Http\Controllers\Api\CheckoutSettingController;
 
 // PUBLIC AUTH ROUTES
@@ -64,6 +65,9 @@ Route::post('/checkout', [CheckoutController::class, 'checkout']);
 // ORDER MANAGEMENT
 Route::get('/orders', [OrderController::class, 'myOrders']);
 Route::get('/orders/{id}', [OrderController::class, 'orderDetails']);
+
+// CUSTOMER INVOICE DOWNLOAD
+Route::get( '/orders/{id}/invoice', [InvoiceController::class, 'downloadCustomerInvoice']);
 Route::post('/orders', [OrderController::class, 'placeOrder']);
 
 // CUSTOMER ORDER CANCELLATION REQUEST
@@ -79,6 +83,12 @@ Route::middleware('permission:view-orders')->group(function () {
 
     // Get specific order details
     Route::get('/admin/orders/{id}', [OrderController::class, 'adminShow']);
+
+      // ADMIN INVOICE DOWNLOAD
+    Route::get(
+        '/admin/orders/{id}/invoice',
+        [InvoiceController::class, 'downloadAdminInvoice']
+    );
 });
 
 // ADMIN ORDER STATUS MANAGEMENT
